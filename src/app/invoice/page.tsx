@@ -3,20 +3,10 @@
 import { useState, useEffect } from 'react';
 import Navigation from '@/components/Navigation';
 import Alert from '@/components/Alert';
-
-interface InvoiceData {
-  customer?: string;
-  period?: string;
-  transactions: any[];
-  totalAmount: number;
-  totalCost: number;
-  totalRevenue?: number;
-  totalTransactions?: number;
-  generatedAt: string;
-}
+import { buildInvoiceHtml, type InvoiceData, type InvoiceType } from '@/lib/invoice-print';
 
 export default function InvoicePage() {
-  const [invoiceType, setInvoiceType] = useState<'customer' | 'financial'>('customer');
+  const [invoiceType, setInvoiceType] = useState<InvoiceType>('customer');
   const [customerName, setCustomerName] = useState('');
   const [period, setPeriod] = useState('');
   const [loading, setLoading] = useState(false);
@@ -148,162 +138,7 @@ export default function InvoicePage() {
   const printInvoice = () => {
     if (!invoiceData) return;
 
-    const printContent = `
-      <html>
-        <head>
-          <title>${invoiceType === 'customer' ? 'Customer Invoice' : 'Financial Report'}</title>
-          <style>
-            body { 
-              font-family: Arial, sans-serif; 
-              margin: 20px; 
-              color: #333;
-            }
-            .header { 
-              text-align: center; 
-              margin-bottom: 30px; 
-              border-bottom: 2px solid #e5e7eb; 
-              padding-bottom: 20px; 
-            }
-            .company-name {
-              font-size: 24px;
-              font-weight: bold;
-              color: #1f2937;
-              margin-bottom: 5px;
-            }
-            .company-tagline {
-              color: #6b7280;
-              font-size: 14px;
-            }
-            .invoice-info {
-              display: flex;
-              justify-content: space-between;
-              margin-bottom: 30px;
-            }
-            .invoice-details {
-              background: #f9fafb;
-              padding: 15px;
-              border-radius: 8px;
-            }
-            .invoice-details h3 {
-              margin: 0 0 10px 0;
-              color: #374151;
-              font-size: 16px;
-            }
-            .invoice-details p {
-              margin: 5px 0;
-              font-size: 14px;
-              color: #6b7280;
-            }
-            .summary { 
-              margin-bottom: 30px; 
-              display: flex; 
-              gap: 30px; 
-            }
-            .summary-item { 
-              background: #f9fafb; 
-              padding: 15px; 
-              border-radius: 8px; 
-              flex: 1;
-            }
-            .summary-item h3 { 
-              margin: 0 0 5px 0; 
-              color: #6b7280; 
-              font-size: 14px; 
-            }
-            .summary-item p { 
-              margin: 0; 
-              font-size: 18px; 
-              font-weight: bold; 
-              color: #1f2937;
-            }
-            table { 
-              width: 100%; 
-              border-collapse: collapse; 
-              margin-top: 20px; 
-            }
-            th, td { 
-              border: 1px solid #e5e7eb; 
-              padding: 12px 8px; 
-              text-align: left; 
-            }
-            th { 
-              background-color: #f9fafb; 
-              font-weight: 600; 
-              color: #374151;
-            }
-            .text-right { text-align: right; }
-            .text-center { text-align: center; }
-            .total-row {
-              background-color: #f9fafb;
-              font-weight: bold;
-            }
-            @media print { 
-              .no-print { display: none; } 
-              body { margin: 0; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <div class="company-name">Peti Cash</div>
-            <div class="company-tagline">Point of Sale System</div>
-          </div>
-          
-          <div class="invoice-info">
-            <div class="invoice-details">
-              <h3>${invoiceType === 'customer' ? 'Customer Invoice' : 'Financial Report'}</h3>
-              ${invoiceType === 'customer' ? `<p><strong>Customer:</strong> ${invoiceData.customer}</p>` : ''}
-              ${invoiceType === 'financial' ? `<p><strong>Period:</strong> ${invoiceData.period}</p>` : ''}
-              <p><strong>Generated:</strong> ${new Date(invoiceData.generatedAt).toLocaleString()}</p>
-            </div>
-          </div>
-          
-          <div class="summary">
-            <div class="summary-item">
-              <h3>Total ${invoiceType === 'customer' ? 'Amount' : 'Pendapatan'} (SGD)</h3>
-              <p>$${Number(invoiceType === 'customer' ? invoiceData.totalAmount : (invoiceData.totalRevenue || 0)).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
-            </div>
-            <div class="summary-item">
-              <h3>Total ${invoiceType === 'customer' ? 'Items' : 'Transactions'}</h3>
-              <p>${invoiceType === 'customer' ? invoiceData.transactions.length : invoiceData.totalTransactions || 0}</p>
-            </div>
-            ${invoiceType === 'financial' ? `
-            <div class="summary-item">
-              <h3>Total Quantity</h3>
-              <p>${invoiceData.transactions?.reduce((sum: number, tx: any) => sum + (tx.qty || 0), 0) || 0}</p>
-            </div>
-            ` : ''}
-          </div>
-          
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Product</th>
-                <th>SKU</th>
-                <th>Qty</th>
-                <th>Unit Price (SGD)</th>
-                <th>Total (SGD)</th>
-                ${invoiceType === 'customer' ? '<th>Payment Method</th>' : ''}
-              </tr>
-            </thead>
-            <tbody>
-              ${invoiceData.transactions.map(tx => `
-                <tr>
-                  <td>${tx.tanggal}</td>
-                  <td>${tx.product_name || tx.sku}</td>
-                  <td>${tx.sku}</td>
-                  <td class="text-center">${tx.qty}</td>
-                  <td class="text-right">$${Number(tx.harga_jual_sgd || 0).toFixed(2)}</td>
-                  <td class="text-right">$${Number(tx.pendapatan_sgd || 0).toFixed(2)}</td>
-                  ${invoiceType === 'customer' ? `<td>${tx.metode_bayar || '-'}</td>` : ''}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </body>
-      </html>
-    `;
+    const printContent = buildInvoiceHtml(invoiceType, invoiceData);
     
     // Open print dialog
     const printWindow = window.open('', '_blank');
