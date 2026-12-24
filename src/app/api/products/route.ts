@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
 import { Product } from '@/types';
+import { requireAuth } from '@/lib/auth';
+
+// Responses depend on the session, so never prerender them
+export const dynamic = 'force-dynamic';
 
 // GET /api/products - List/search products
 export async function GET(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const { searchParams } = new URL(request.url);
     const q = searchParams.get('q') || undefined;
@@ -26,6 +33,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/products - Create/update product
 export async function POST(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const product: Product = await request.json();
     

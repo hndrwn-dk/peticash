@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 
 export interface AuthUser {
@@ -36,6 +36,19 @@ export function verifyToken(request: NextRequest): AuthUser | null {
 export function isAuthenticated(request: NextRequest): boolean {
   const user = verifyToken(request);
   return user !== null;
+}
+
+// Guard for API route handlers: returns a 401 response when there is no valid session,
+// or null when the request may continue.
+export function requireAuth(request: NextRequest): NextResponse | null {
+  if (isAuthenticated(request)) {
+    return null;
+  }
+
+  return NextResponse.json(
+    { success: false, error: 'Sesi tidak valid. Silakan login kembali.' },
+    { status: 401 }
+  );
 }
 
 // Get authenticated user

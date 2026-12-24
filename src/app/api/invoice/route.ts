@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
+import { requireAuth } from '@/lib/auth';
+
+// Responses depend on the session, so never prerender them
+export const dynamic = 'force-dynamic';
 
 // POST /api/invoice - Generate invoice for customer or financial report
 export async function POST(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const { type, customer, period, transactionIds } = await request.json();
     
@@ -47,17 +54,6 @@ export async function POST(request: NextRequest) {
       }
 
       const transactions = await database.getTransactions(period);
-      console.log(`🔍 Financial report for period ${period}:`, {
-        transactionCount: transactions.length,
-        sampleTransaction: transactions[0] || 'No transactions',
-        allTransactions: transactions.map((tx: any) => ({
-          id: tx.id,
-          tanggal: tx.tanggal,
-          sku: tx.sku,
-          pendapatan_sgd: tx.pendapatan_sgd,
-          qty: tx.qty
-        }))
-      });
       
       if (transactions.length === 0) {
         return NextResponse.json(
@@ -67,15 +63,6 @@ export async function POST(request: NextRequest) {
       }
 
       const totalRevenue = transactions.reduce((sum: number, tx: any) => sum + Number(tx.pendapatan_sgd || 0), 0);
-      console.log(`💰 Total revenue calculation:`, {
-        totalRevenue,
-        individualRevenues: transactions.map((tx: any) => ({
-          tanggal: tx.tanggal,
-          sku: tx.sku,
-          pendapatan_sgd: tx.pendapatan_sgd,
-          qty: tx.qty
-        }))
-      });
 
       const reportData = {
         period,

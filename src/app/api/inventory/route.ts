@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
+import { requireAuth } from '@/lib/auth';
+
+// Responses depend on the session, so never prerender them
+export const dynamic = 'force-dynamic';
 
 // GET /api/inventory - Get all inventory
 export async function GET(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const { searchParams } = new URL(request.url);
     const location = searchParams.get('location');
@@ -29,6 +36,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/inventory - Update inventory
 export async function POST(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const { sku, store_location, current_stock, notes } = await request.json();
     

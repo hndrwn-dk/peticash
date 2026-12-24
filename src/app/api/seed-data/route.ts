@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
+import { requireAuth } from '@/lib/auth';
+
+// Responses depend on the session, so never prerender them
+export const dynamic = 'force-dynamic';
 
 // GET /api/seed-data - Check current data status
 export async function GET(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const products = await database.getProducts();
     const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
@@ -28,6 +35,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/seed-data - Seed dummy transaction data
 export async function POST(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     console.log('🌱 Starting comprehensive data seeding...');
 

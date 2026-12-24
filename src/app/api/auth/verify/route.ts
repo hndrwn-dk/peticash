@@ -1,49 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
+import { verifyToken } from '@/lib/auth';
 
 // Force Node.js runtime for this API route
 export const runtime = 'nodejs';
 
 // GET /api/auth/verify - Verify authentication token
 export async function GET(request: NextRequest) {
-  try {
-    const token = request.cookies.get('auth-token')?.value;
-    
-    if (!token) {
-      return NextResponse.json(
-        { success: false, error: 'Token tidak ditemukan' },
-        { status: 401 }
-      );
-    }
+  const user = verifyToken(request);
 
-    const jwtSecret = process.env.JWT_SECRET || 'peticash-secret-key-2024';
-
-    try {
-      // Verify and decode the token
-      const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }) as any;
-      
-      return NextResponse.json({
-        success: true,
-        data: {
-          username: decoded.username,
-          exp: decoded.exp,
-          iat: decoded.iat
-        }
-      });
-
-    } catch (jwtError) {
-      console.error('JWT verification failed:', jwtError);
-      return NextResponse.json(
-        { success: false, error: 'Token tidak valid atau telah kedaluwarsa' },
-        { status: 401 }
-      );
-    }
-
-  } catch (error) {
-    console.error('Token verification error:', error);
+  if (!user) {
     return NextResponse.json(
-      { success: false, error: 'Terjadi kesalahan saat verifikasi token' },
-      { status: 500 }
+      { success: false, error: 'Token tidak valid atau telah kedaluwarsa' },
+      { status: 401 }
     );
   }
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      username: user.username,
+      exp: user.exp,
+      iat: user.iat
+    }
+  });
 }

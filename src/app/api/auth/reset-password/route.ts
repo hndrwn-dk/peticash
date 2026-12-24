@@ -4,9 +4,13 @@ import bcrypt from 'bcryptjs';
 // Force Node.js runtime for this API route
 export const runtime = 'nodejs';
 import jwt from 'jsonwebtoken';
+import { requireAuth } from '@/lib/auth';
 
 // POST /api/auth/reset-password - Reset password (requires current password)
 export async function POST(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const { currentPassword, newPassword, confirmPassword } = await request.json();
 
