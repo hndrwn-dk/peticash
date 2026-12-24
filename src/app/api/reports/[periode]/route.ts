@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
+import { requireAuth } from '@/lib/auth';
+
+// Responses depend on the session, so never prerender them
+export const dynamic = 'force-dynamic';
 
 // GET /api/reports/[periode] - Generate monthly report
 export async function GET(
   request: NextRequest,
   { params }: { params: { periode: string } }
 ) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const { periode } = params;
     

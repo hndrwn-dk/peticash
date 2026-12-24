@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
+import { requireAuth } from '@/lib/auth';
+
+// Responses depend on the session, so never prerender them
+export const dynamic = 'force-dynamic';
 
 // DELETE /api/inventory/[id] - Delete inventory item
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const id = parseInt(params.id);
     

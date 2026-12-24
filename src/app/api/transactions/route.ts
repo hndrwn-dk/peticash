@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
 import { Transaction } from '@/types';
+import { requireAuth } from '@/lib/auth';
+
+// Responses depend on the session, so never prerender them
+export const dynamic = 'force-dynamic';
 
 // GET /api/transactions - Get transactions for a period
 export async function GET(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const { searchParams } = new URL(request.url);
     const periode = searchParams.get('periode'); // YYYY-MM
@@ -36,6 +43,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/transactions - Add new transaction
 export async function POST(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     const transaction: Transaction = await request.json();
     console.log('Received transaction data:', transaction);

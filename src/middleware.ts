@@ -1,10 +1,29 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { jwtVerify } from 'jose';
 
 // Define public routes that don't require authentication
-const publicRoutes = ['/login', '/api/auth/login', '/api/auth/verify'];
+const publicRoutes = ['/login', '/api/auth/login', '/api/auth/logout', '/api/auth/verify'];
 
-export function middleware(request: NextRequest) {
+// jose is used here because jsonwebtoken does not run on the Edge Runtime.
+// Route handlers check the session again with requireAuth() from lib/auth.
+async function hasValidSession(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get('auth-token')?.value;
+  const jwtSecret = process.env.JWT_SECRET;
+
+  if (!token || !jwtSecret) {
+    return false;
+  }
+
+  try {
+    await jwtVerify(token, new TextEncoder().encode(jwtSecret), { algorithms: ['HS256'] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Allow public routes
@@ -12,21 +31,25 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Simple cookie check for authentication (Edge Runtime compatible)
-  const authToken = request.cookies.get('auth-token')?.value;
-  
-  if (!authToken) {
-    // Redirect to login page
-    const loginUrl = new URL('/login', request.url);
-    return NextResponse.redirect(loginUrl);
+  if (await hasValidSession(request)) {
+    return NextResponse.next();
   }
 
-  return NextResponse.next();
+  if (pathname.startsWith('/api/')) {
+    return NextResponse.json(
+      { success: false, error: 'Sesi tidak valid. Silakan login kembali.' },
+      { status: 401 }
+    );
+  }
+
+  return NextResponse.redirect(new URL('/login', request.url));
 }
 
 // Configure which routes the middleware should run on
 export const config = {
   matcher: [
+    // All API routes, whatever the path ends with
+    '/api/:path*',
     /*
      * Match all request paths except for the ones starting with:
      * - _next/static (static files)

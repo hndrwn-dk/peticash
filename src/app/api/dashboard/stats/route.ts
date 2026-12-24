@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
+import { requireAuth } from '@/lib/auth';
 
 // Force dynamic rendering for this route
 export const dynamic = 'force-dynamic';
 
 // GET /api/dashboard/stats - Get dashboard statistics and chart data
 export async function GET(request: NextRequest) {
+  const unauthorized = requireAuth(request);
+  if (unauthorized) return unauthorized;
+
   try {
     // Get months parameter from URL, default to 1
     const months = parseInt(request.nextUrl.searchParams.get('months') || '1');
@@ -28,11 +32,9 @@ export async function GET(request: NextRequest) {
     // Get products once outside the loop to avoid resetting categories
     const products = await database.getProducts();
     const productMap = new Map(products.map((p: any) => [p.sku, p]));
-    console.log('Products with categories:', products.map((p: any) => ({ sku: p.sku, kategori: p.kategori })));
 
     // Get inventory data for stock levels
     const inventory = await database.getInventory();
-    console.log('Inventory data:', inventory);
     
     // Group stock by product category and location
     inventory.forEach((item: any) => {
@@ -55,9 +57,6 @@ export async function GET(request: NextRequest) {
         chartData.stockByProductLocation[productLocationKey] = productLocationStock + (item.current_stock || 0);
       }
     });
-    console.log('Stock levels by category:', chartData.stockLevels);
-    console.log('Stock levels by location:', chartData.stockByLocation);
-    console.log('Stock levels by product-location:', chartData.stockByProductLocation);
 
     // Generate last N months
     for (let i = months - 1; i >= 0; i--) {
@@ -73,9 +72,6 @@ export async function GET(request: NextRequest) {
       try {
         // Get transactions for this month
         const transactions = await database.getTransactions(periode);
-        console.log('Raw transactions for', periode, ':', JSON.stringify(transactions, null, 2));
-        console.log('Transaction fields:', transactions.length > 0 ? Object.keys(transactions[0]) : 'No transactions');
-        console.log('Pendapatan SGD values:', transactions.map((tx: any) => ({ sku: tx.sku, pendapatan_sgd: tx.pendapatan_sgd, type: typeof tx.pendapatan_sgd })));
         
         // Calculate totals
         let monthlyRevenue = 0;
@@ -86,7 +82,6 @@ export async function GET(request: NextRequest) {
         transactions.forEach((tx: any) => {
           // Use same calculation as transactions page - only use pendapatan_sgd
           const revenue = Number(tx.pendapatan_sgd) || 0;
-          console.log(`Transaction ${tx.sku}: pendapatan_sgd=${tx.pendapatan_sgd} (${typeof tx.pendapatan_sgd}), calculated revenue=${revenue}`);
           monthlyRevenue += revenue;
           
           if (tx.modal_total_IDR) monthlyModal += tx.modal_total_IDR;
@@ -112,14 +107,8 @@ export async function GET(request: NextRequest) {
         chartData.modal.push(Math.round(monthlyModal / 1000)); // Convert to thousands
         chartData.grossProfit.push(Math.round(monthlyGrossProfit * 100) / 100);
         chartData.transactions.push(transactionCount);
-        
-        // Debug logging
-        console.log(`Month ${periode}: ${transactionCount} transactions, Revenue: ${monthlyRevenue}, Modal: ${monthlyModal}`);
-        console.log('Product Categories:', chartData.orderTypes);
-        console.log('All products in database:', products.map((p: any) => ({ sku: p.sku, kategori: p.kategori })));
-        console.log('Transaction SKUs:', transactions.map((tx: any) => ({ sku: tx.sku, pendapatan_sgd: tx.pendapatan_sgd, harga_jual_sgd: tx.harga_jual_sgd })));
       } catch (error) {
-        console.error(`Error getting data for ${periode}:`, error);
+        console.error('Error getting monthly data:', periode, error);
         chartData.revenue.push(0);
         chartData.modal.push(0);
         chartData.grossProfit.push(0);
