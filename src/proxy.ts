@@ -5,7 +5,7 @@ import { jwtVerify } from 'jose';
 // Define public routes that don't require authentication
 const publicRoutes = ['/login', '/api/auth/login', '/api/auth/logout', '/api/auth/verify'];
 
-// jose is used here because jsonwebtoken does not run on the Edge Runtime.
+// Runs before every matched request (this file was middleware.ts before Next.js 16).
 // Route handlers check the session again with requireAuth() from lib/auth.
 async function hasValidSession(request: NextRequest): Promise<boolean> {
   const token = request.cookies.get('auth-token')?.value;
@@ -23,7 +23,7 @@ async function hasValidSession(request: NextRequest): Promise<boolean> {
   }
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Allow public routes
@@ -45,7 +45,7 @@ export async function middleware(request: NextRequest) {
   return NextResponse.redirect(new URL('/login', request.url));
 }
 
-// Configure which routes the middleware should run on
+// Configure which routes the proxy should run on
 export const config = {
   matcher: [
     // All API routes, whatever the path ends with
