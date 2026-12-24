@@ -8,13 +8,13 @@ export const dynamic = 'force-dynamic';
 // DELETE /api/products/[sku] - Delete a product
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { sku: string } }
+  { params }: { params: Promise<{ sku: string }> }
 ) {
   const unauthorized = requireAuth(request);
   if (unauthorized) return unauthorized;
 
   try {
-    const { sku } = params;
+    const { sku } = await params;
 
     if (!sku) {
       return NextResponse.json(

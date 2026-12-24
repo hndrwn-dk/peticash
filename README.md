@@ -14,7 +14,7 @@ A modern web application for retail bookkeeping with IDR cost and SGD sales trac
 
 ## Tech Stack
 
-- Frontend: Next.js 14, React 18, TypeScript
+- Frontend: Next.js 16, React 19, TypeScript
 - Styling: Tailwind CSS
 - Storage: SQLite Database
 - Deployment: Vercel
@@ -22,7 +22,7 @@ A modern web application for retail bookkeeping with IDR cost and SGD sales trac
 ## Installation
 
 ### Prerequisites
-- Node.js 18+ 
+- Node.js 20.9+ 
 - npm or yarn
 
 ### Local Development

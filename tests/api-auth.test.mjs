@@ -75,7 +75,7 @@ const call = (url, { method = 'GET', token } = {}) => fetch(base + url, {
 });
 
 before(async () => {
-  const build = spawnSync(process.execPath, [NEXT_BIN, 'build', '--no-lint'], { cwd: ROOT, env, encoding: 'utf8' });
+  const build = spawnSync(process.execPath, [NEXT_BIN, 'build'], { cwd: ROOT, env, encoding: 'utf8' });
   assert.equal(build.status, 0, build.stdout + build.stderr);
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
@@ -147,4 +147,14 @@ test('login and logout stay reachable without a session', async () => {
   assert.equal((await call('/login')).status, 200);
   assert.equal((await call('/api/auth/login', { method: 'POST' })).status, 400);
   assert.equal((await call('/api/auth/logout', { method: 'POST' })).status, 200);
+});
+
+test('route parameters reach the handlers', async () => {
+  for (const [good, bad] of [
+    ['/api/transactions/1', '/api/transactions/abc'],
+    ['/api/reports/2026-01', '/api/reports/abc'],
+  ]) {
+    assert.equal((await call(bad, { token: valid })).status, 400, bad);
+    assert.notEqual((await call(good, { token: valid })).status, 400, good);
+  }
 });
