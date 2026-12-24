@@ -64,7 +64,7 @@ For production deployment (Vercel), add these environment variables in your Verc
 
 ### Protected Routes
 - All routes except `/login` require authentication
-- Middleware checks for valid JWT token in cookies
+- `proxy.ts` checks for valid JWT token in cookies
 - Invalid/expired tokens redirect to login page
 
 ### Logout
@@ -122,7 +122,7 @@ src/
 │       └── verify/route.ts     # Token verification
 ├── lib/
 │   └── auth.ts                 # Authentication utilities
-├── middleware.ts               # Route protection
+├── proxy.ts                    # Route protection
 └── components/
     └── Navigation.tsx          # Updated with logout button
 ```

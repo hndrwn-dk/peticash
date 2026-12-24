@@ -8,13 +8,13 @@ export const dynamic = 'force-dynamic';
 // GET /api/reports/[periode] - Generate monthly report
 export async function GET(
   request: NextRequest,
-  { params }: { params: { periode: string } }
+  { params }: { params: Promise<{ periode: string }> }
 ) {
   const unauthorized = requireAuth(request);
   if (unauthorized) return unauthorized;
 
   try {
-    const { periode } = params;
+    const { periode } = await params;
     
     // Validate periode format (YYYY-MM)
     const periodeRegex = /^\d{4}-\d{2}$/;

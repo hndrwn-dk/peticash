@@ -1,6 +1,6 @@
 # Security profile
 
-- **Project type:** web-backend, web-frontend (Next.js 14 App Router)
+- **Project type:** web-backend, web-frontend (Next.js 16 App Router)
 - **Repo visibility:** public
 - **One-line purpose:** Bookkeeping app for a small business: products, transactions, inventory, invoices and monthly reports.
 - **Trust boundaries / attackers:**
@@ -8,7 +8,7 @@
   - One shared operator account set through environment variables. There are no roles, tenants or per-user records.
   - App to the hosted PostgreSQL database.
 - **Extra attack surfaces to prioritise:**
-  - Session checks in `src/middleware.ts` and `requireAuth()` in every route handler
+  - Session checks in `src/proxy.ts` and `requireAuth()` in every route handler
   - Login and password reset endpoints
   - CSV bulk import and the seed, debug and schema endpoints
 - **Sensitive data handled:** customer names, sales and revenue records, password hash, JWT signing secret, database credentials
