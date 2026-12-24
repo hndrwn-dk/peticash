@@ -2,20 +2,21 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { requestPasswordHash } from '@/lib/change-password';
 
 export default function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [newHash, setNewHash] = useState('');
   const [error, setError] = useState('');
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setMessage('');
+    setNewHash('');
 
     if (newPassword !== confirmPassword) {
       setError('Password baru dan konfirmasi password tidak sama');
@@ -30,29 +31,12 @@ export default function SettingsPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          oldPassword: currentPassword,
-          newPassword: newPassword,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setMessage('Password berhasil diubah! Silakan login kembali.');
-        setTimeout(() => {
-          router.push('/login');
-        }, 2000);
-      } else {
-        setError(data.error || 'Gagal mengubah password');
-      }
+      setNewHash(await requestPasswordHash({ currentPassword, newPassword, confirmPassword }));
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
     } catch (error) {
-      setError('Terjadi kesalahan saat mengubah password');
+      setError(error instanceof Error ? error.message : 'Gagal membuat hash password');
     } finally {
       setIsLoading(false);
     }
@@ -65,7 +49,8 @@ export default function SettingsPage() {
           <div className="mb-6">
             <h2 className="text-2xl font-bold text-gray-900">Ubah Password</h2>
             <p className="mt-2 text-sm text-gray-600">
-              Masukkan password lama dan password baru untuk mengubah password
+              Password disimpan di pengaturan server, jadi formulir ini hanya membuat hash untuk password baru.
+              Password berubah setelah hash itu dipasang dan aplikasi di-deploy ulang.
             </p>
           </div>
 
@@ -122,9 +107,23 @@ export default function SettingsPage() {
               </div>
             )}
 
-            {message && (
-              <div className="bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded-md">
-                {message}
+            {newHash && (
+              <div role="status" className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-md text-sm space-y-3">
+                <p className="font-medium">
+                  Password belum berubah. Selesaikan langkah berikut:
+                </p>
+                <ol className="list-decimal list-inside space-y-1">
+                  <li>Salin hash di bawah ini.</li>
+                  <li>
+                    Di Vercel, buka Settings, lalu Environment Variables, dan ganti nilai{' '}
+                    <code>AUTH_PASSWORD_HASH</code> dengan hash tersebut.
+                  </li>
+                  <li>Deploy ulang aplikasi.</li>
+                  <li>Login dengan password baru. Sebelum itu, password lama masih berlaku.</li>
+                </ol>
+                <code className="block select-all break-all bg-white border border-yellow-200 rounded px-2 py-2">
+                  {newHash}
+                </code>
               </div>
             )}
 
@@ -141,7 +140,7 @@ export default function SettingsPage() {
                 disabled={isLoading}
                 className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
               >
-                {isLoading ? 'Mengubah...' : 'Ubah Password'}
+                {isLoading ? 'Memproses...' : 'Buat Hash Password'}
               </button>
             </div>
           </form>

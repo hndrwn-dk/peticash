@@ -6,7 +6,8 @@ export const runtime = 'nodejs';
 import jwt from 'jsonwebtoken';
 import { requireAuth } from '@/lib/auth';
 
-// POST /api/auth/reset-password - Reset password (requires current password)
+// POST /api/auth/reset-password - Create the hash for a new password (requires current password).
+// The password only changes once the hash is set as AUTH_PASSWORD_HASH and the app is redeployed.
 export async function POST(request: NextRequest) {
   const unauthorized = requireAuth(request);
   if (unauthorized) return unauthorized;
@@ -63,29 +64,15 @@ export async function POST(request: NextRequest) {
     const saltRounds = 12;
     const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
 
-    // In a real application, you would save this to a database
-    // For now, we'll return the new hash for manual update
     return NextResponse.json({
       success: true,
-      message: 'Password berhasil diubah',
-      data: {
-        newPasswordHash,
-        instructions: [
-          '1. Copy the newPasswordHash value above',
-          '2. Set it as AUTH_PASSWORD_HASH environment variable',
-          '3. Redeploy your application',
-          '4. New password will be active after deployment'
-        ],
-        newCredentials: {
-          username: expectedUsername,
-          password: newPassword
-        }
-      }
+      message: 'Hash password baru berhasil dibuat',
+      data: { newPasswordHash }
     });
 
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: 'Terjadi kesalahan saat mengubah password' },
+      { success: false, error: 'Terjadi kesalahan saat membuat hash password' },
       { status: 500 }
     );
   }
