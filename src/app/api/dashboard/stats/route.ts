@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
 import { requireAuth } from '@/lib/auth';
+import { saleCostIdr } from '@/lib/dashboard-summary';
 
 // Force dynamic rendering for this route
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,6 @@ export async function GET(request: NextRequest) {
       revenue: [] as number[],
       modal: [] as number[],
       transactions: [] as number[],
-      grossProfit: [] as number[],
       paymentMethods: {} as Record<string, number>,
       orderTypes: {} as Record<string, number>,
       stockLevels: {} as Record<string, number>,
@@ -76,7 +76,6 @@ export async function GET(request: NextRequest) {
         // Calculate totals
         let monthlyRevenue = 0;
         let monthlyModal = 0;
-        let monthlyGrossProfit = 0;
         let transactionCount = transactions.length;
         
         transactions.forEach((tx: any) => {
@@ -84,11 +83,7 @@ export async function GET(request: NextRequest) {
           const revenue = Number(tx.pendapatan_sgd) || 0;
           monthlyRevenue += revenue;
           
-          if (tx.modal_total_IDR) monthlyModal += tx.modal_total_IDR;
-          
-          // Calculate gross profit (revenue - cost)
-          const cost = tx.modal_total_IDR || 0;
-          monthlyGrossProfit += (revenue - cost);
+          monthlyModal += saleCostIdr(tx, products);
           
           // Count payment methods
           if (tx.metode_bayar) {
@@ -105,13 +100,11 @@ export async function GET(request: NextRequest) {
         
         chartData.revenue.push(Math.round(monthlyRevenue * 100) / 100);
         chartData.modal.push(Math.round(monthlyModal / 1000)); // Convert to thousands
-        chartData.grossProfit.push(Math.round(monthlyGrossProfit * 100) / 100);
         chartData.transactions.push(transactionCount);
       } catch (error) {
         console.error('Error getting monthly data:', periode, error);
         chartData.revenue.push(0);
         chartData.modal.push(0);
-        chartData.grossProfit.push(0);
         chartData.transactions.push(0);
       }
     }

@@ -16,6 +16,9 @@ import {
   generateSampleTransactionData 
 } from '@/components/Charts';
 import Alert from '@/components/Alert';
+import { summarizeDashboard } from '@/lib/dashboard-summary';
+import { formatDate } from '@/lib/invoice-print';
+import { currentPeriod } from '@/lib/report-years';
 
 export default function HomePage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -76,71 +79,18 @@ export default function HomePage() {
     try {
       setLoading(true);
       
-      // Get current month
-      const now = new Date();
-      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      
-      // Fetch products and transactions in parallel
-      const [productsRes, transactionsRes, allTransactionsRes] = await Promise.all([
+      const [productsRes, transactionsRes] = await Promise.all([
         fetch('/api/products'),
-        fetch(`/api/transactions?periode=${currentMonth}&limit=5`),
-        fetch('/api/transactions') // Get all transactions for total revenue
+        fetch('/api/transactions')
       ]);
 
       const productsData = await productsRes.json();
       const transactionsData = await transactionsRes.json();
-      const allTransactionsData = await allTransactionsRes.json();
 
       const products: Product[] = productsData.success ? productsData.data : [];
       const transactions: Transaction[] = transactionsData.success ? transactionsData.data : [];
-      const allTransactions: Transaction[] = allTransactionsData.success ? allTransactionsData.data : [];
 
-      // Calculate stats
-      const currentMonthRevenue = transactions.reduce((sum, tx) => sum + (Number(tx.pendapatan_sgd) || 0), 0);
-      const totalRevenue = allTransactions.reduce((sum, tx) => sum + (Number(tx.pendapatan_sgd) || 0), 0);
-      
-      // Calculate total modal from all products (not just transactions)
-      const totalModalValue = products.reduce((sum, product) => {
-        const modalValue = Number(product.default_modal_satuan_idr) || 0;
-        return sum + modalValue;
-      }, 0);
-
-      // Calculate top products
-      const productStats: { [sku: string]: { revenue: number, qty: number, nama: string } } = {};
-      
-      transactions.forEach(tx => {
-        if (!productStats[tx.sku]) {
-          const product = products.find(p => p.sku === tx.sku);
-          productStats[tx.sku] = {
-            revenue: 0,
-            qty: 0,
-            nama: product?.nama || tx.sku
-          };
-        }
-        productStats[tx.sku].revenue += Number(tx.pendapatan_sgd) || 0;
-        productStats[tx.sku].qty += tx.qty;
-      });
-
-      const topProducts = Object.entries(productStats)
-        .map(([sku, stats]) => ({ 
-          sku, 
-          nama: stats.nama,
-          revenue: stats.revenue, 
-          qty_sold: stats.qty 
-        }))
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 5);
-
-      const dashboardStats: DashboardStats = {
-        total_products: products.length,
-        current_month_transactions: transactions.length,
-        current_month_revenue_sgd: totalRevenue, // Use total revenue instead of current month
-        current_month_modal_idr: totalModalValue,
-        recent_transactions: transactions.slice(0, 5),
-        top_products: topProducts
-      };
-
-      setStats(dashboardStats);
+      setStats(summarizeDashboard(products, transactions, currentPeriod()));
     } catch (error) {
       console.error('Error loading dashboard data:', error);
     } finally {
@@ -214,7 +164,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500 mb-1">Total Transaksi</p>
-                <p className="text-3xl font-bold text-gray-900">{stats?.current_month_transactions || 0}</p>
+                <p className="text-3xl font-bold text-gray-900">{stats?.total_transactions || 0}</p>
               </div>
               <div className="w-12 h-12 bg-gradient-to-br from-green-50 to-green-100 rounded-2xl flex items-center justify-center shadow-sm">
                 <TransactionIcon className="w-6 h-6 text-green-600" />
@@ -227,7 +177,7 @@ export default function HomePage() {
               <div>
                 <p className="text-sm font-medium text-gray-500 mb-1">Total Pendapatan (SGD)</p>
                 <p className="text-3xl font-bold text-gray-900">
-                  ${Number(stats?.current_month_revenue_sgd || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  ${Number(stats?.total_revenue_sgd || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </p>
               </div>
               <div className="w-12 h-12 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-2xl flex items-center justify-center shadow-sm">
@@ -241,7 +191,7 @@ export default function HomePage() {
               <div>
                 <p className="text-sm font-medium text-gray-500 mb-1">Total Modal (IDR)</p>
                 <p className="text-3xl font-bold text-gray-900">
-                  Rp {Number(stats?.current_month_modal_idr || 0).toLocaleString('id-ID')}
+                  Rp {Number(stats?.total_modal_idr || 0).toLocaleString('id-ID')}
                 </p>
               </div>
               <div className="w-12 h-12 bg-gradient-to-br from-orange-50 to-orange-100 rounded-2xl flex items-center justify-center shadow-sm">
@@ -443,7 +393,7 @@ export default function HomePage() {
                   <div key={index} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-b-0">
                     <div>
                       <p className="font-medium text-gray-900">{tx.sku}</p>
-                      <p className="text-sm text-gray-600">{tx.tanggal} • Jumlah: {tx.qty}</p>
+                      <p className="text-sm text-gray-600">{formatDate(tx.tanggal)} • Jumlah: {tx.qty}</p>
                     </div>
                     <div className="text-right">
                       <p className="font-medium text-gray-900">

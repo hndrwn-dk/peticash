@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Navigation from '@/components/Navigation';
 import Alert from '@/components/Alert';
 import { Product } from '@/types';
+import { formatDate } from '@/lib/invoice-print';
 
 interface InventoryItem {
   id: number;
@@ -541,7 +542,7 @@ export default function InventoryPage() {
                         {formatCurrency((item.current_stock || 0) * (item.default_modal_satuan_idr || 0))}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {item.last_counted_date || '-'}
+                        {formatDate(item.last_counted_date) || '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end space-x-2">

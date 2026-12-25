@@ -7,6 +7,7 @@ import EditTransactionModal from '@/components/EditTransactionModal';
 import Alert from '@/components/Alert';
 // Icons removed for clean production build
 import { Transaction } from '@/types';
+import { formatDate } from '@/lib/invoice-print';
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -264,7 +265,7 @@ export default function TransactionsPage() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div>
                           <div className="text-sm font-medium text-gray-900">{transaction.sku}</div>
-                          <div className="text-sm text-gray-500">{transaction.tanggal}</div>
+                          <div className="text-sm text-gray-500">{formatDate(transaction.tanggal)}</div>
                           {transaction.catatan && (
                             <div className="text-xs text-gray-400 mt-1">{transaction.catatan}</div>
                           )}
@@ -361,7 +362,7 @@ export default function TransactionsPage() {
               </p>
               <div className="bg-gray-50 p-3 rounded-md mb-4">
                 <p className="text-sm"><strong>SKU:</strong> {showDeleteConfirm.sku}</p>
-                <p className="text-sm"><strong>Date:</strong> {showDeleteConfirm.tanggal}</p>
+                <p className="text-sm"><strong>Date:</strong> {formatDate(showDeleteConfirm.tanggal)}</p>
                 <p className="text-sm"><strong>Quantity:</strong> {showDeleteConfirm.qty}</p>
                 <p className="text-sm"><strong>Pendapatan:</strong> {showDeleteConfirm.pendapatan_sgd ? formatCurrency(showDeleteConfirm.pendapatan_sgd, 'SGD') : '-'}</p>
               </div>
