@@ -1,6 +1,11 @@
 import { sql } from '@vercel/postgres';
 import type { Product, Transaction, MonthlyReport, ApiResponse } from '@/types';
 
+// PostgreSQL returns unquoted column names in lowercase, while Transaction spells the cost fields with IDR
+function toTransaction({ modal_satuan_idr, modal_total_idr, ...row }: Record<string, any>): Transaction {
+  return { ...row, modal_satuan_IDR: modal_satuan_idr, modal_total_IDR: modal_total_idr } as Transaction;
+}
+
 export class PostgresDatabaseService {
   private initialized = false;
 
@@ -457,7 +462,7 @@ export class PostgresDatabaseService {
       }
 
       const result = await query;
-      return result.rows as Transaction[];
+      return result.rows.map(toTransaction);
     } catch (error) {
       // During build time, return empty array instead of throwing
       if (error instanceof Error && error.message.includes('No PostgreSQL connection string found')) {
@@ -474,7 +479,7 @@ export class PostgresDatabaseService {
         SELECT * FROM transactions 
         ORDER BY tanggal DESC, id DESC
       `;
-      return result.rows as Transaction[];
+      return result.rows.map(toTransaction);
     } catch (error) {
       // During build time, return empty array instead of throwing
       if (error instanceof Error && error.message.includes('No PostgreSQL connection string found')) {
@@ -489,7 +494,7 @@ export class PostgresDatabaseService {
       const query = sql`SELECT * FROM transactions WHERE id = ${id}`;
       const result = await query;
       
-      return result.rows.length > 0 ? result.rows[0] as Transaction : null;
+      return result.rows.length > 0 ? toTransaction(result.rows[0]) : null;
     } catch (error) {
       return null;
     }
@@ -737,7 +742,7 @@ export class PostgresDatabaseService {
         WHERE LOWER(t.pelanggan) = LOWER(${customer})
         ORDER BY t.tanggal DESC, t.id DESC
       `;
-      return result.rows as Transaction[];
+      return result.rows.map(toTransaction);
     } catch (error) {
       return [];
     }

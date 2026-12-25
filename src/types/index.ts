@@ -94,9 +94,9 @@ export interface TransactionFormData {
 // Dashboard Stats
 export interface DashboardStats {
   total_products: number;
-  current_month_transactions: number;
-  current_month_revenue_sgd: number;
-  current_month_modal_idr: number;
+  total_transactions: number;
+  total_revenue_sgd: number;
+  total_modal_idr: number;
   recent_transactions: Transaction[];
   top_products: Array<{
     sku: string;
