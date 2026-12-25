@@ -38,9 +38,11 @@ Add these variables to your `.env.local` file:
 ```env
 # Authentication
 AUTH_USERNAME=admin
-AUTH_PASSWORD_HASH=$2a$12$your_generated_hash_here
+AUTH_PASSWORD_HASH=\$2a\$12\$your_generated_hash_here
 JWT_SECRET=your_generated_jwt_secret_here
 ```
+
+Put a backslash before every `$` in the hash, as shown. Next.js treats `$` in `.env` files as the start of a variable name, so an unescaped hash is read as empty and login fails. In the Vercel dashboard, paste the hash without backslashes.
 
 ### 3. Deploy to Production
 For production deployment (Vercel), add these environment variables in your Vercel dashboard:
