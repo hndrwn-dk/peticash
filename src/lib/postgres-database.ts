@@ -1,5 +1,5 @@
 import { sql } from '@vercel/postgres';
-import { Product, Transaction, MonthlyReport, ApiResponse } from '@/types';
+import type { Product, Transaction, MonthlyReport, ApiResponse } from '@/types';
 
 export class PostgresDatabaseService {
   private initialized = false;
@@ -439,16 +439,20 @@ export class PostgresDatabaseService {
       
       if (limit) {
         query = sql`
-          SELECT * FROM transactions 
-          WHERE TO_CHAR(tanggal, 'YYYY-MM') = ${ym}
-          ORDER BY tanggal DESC, id DESC
+          SELECT t.*, p.nama AS product_name
+          FROM transactions t
+          LEFT JOIN products p ON t.sku = p.sku
+          WHERE TO_CHAR(t.tanggal, 'YYYY-MM') = ${ym}
+          ORDER BY t.tanggal DESC, t.id DESC
           LIMIT ${limit}
         `;
       } else {
         query = sql`
-          SELECT * FROM transactions 
-          WHERE TO_CHAR(tanggal, 'YYYY-MM') = ${ym}
-          ORDER BY tanggal DESC, id DESC
+          SELECT t.*, p.nama AS product_name
+          FROM transactions t
+          LEFT JOIN products p ON t.sku = p.sku
+          WHERE TO_CHAR(t.tanggal, 'YYYY-MM') = ${ym}
+          ORDER BY t.tanggal DESC, t.id DESC
         `;
       }
 

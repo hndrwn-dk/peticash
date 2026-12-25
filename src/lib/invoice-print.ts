@@ -24,6 +24,21 @@ function escapeHtml(value: unknown): string {
   return String(value).replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Reads the calendar date from the text itself, so the time zone cannot shift the day.
+// Anything that is not a date is returned unchanged.
+export function formatDate(value: unknown): string {
+  const text = String(value ?? '');
+  const match = /^(\d{4})-(0[1-9]|1[0-2])-(\d{2})(T|$)/.exec(text);
+  return match ? `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${match[1]}` : text;
+}
+
+export function formatSgd(value: unknown): string {
+  const amount = Number(value) || 0;
+  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 // Builds the standalone HTML document that the invoice page opens for printing
 export function buildInvoiceHtml(invoiceType: InvoiceType, invoiceData: InvoiceData): string {
   return `
@@ -139,7 +154,7 @@ export function buildInvoiceHtml(invoiceType: InvoiceType, invoiceData: InvoiceD
           <div class="summary">
             <div class="summary-item">
               <h3>Total ${invoiceType === 'customer' ? 'Amount' : 'Pendapatan'} (SGD)</h3>
-              <p>$${escapeHtml(Number(invoiceType === 'customer' ? invoiceData.totalAmount : (invoiceData.totalRevenue || 0)).toLocaleString('en-US', { minimumFractionDigits: 2 }))}</p>
+              <p>${escapeHtml(formatSgd(invoiceType === 'customer' ? invoiceData.totalAmount : invoiceData.totalRevenue))}</p>
             </div>
             <div class="summary-item">
               <h3>Total ${invoiceType === 'customer' ? 'Items' : 'Transactions'}</h3>
@@ -168,12 +183,12 @@ export function buildInvoiceHtml(invoiceType: InvoiceType, invoiceData: InvoiceD
             <tbody>
               ${invoiceData.transactions.map(tx => `
                 <tr>
-                  <td>${escapeHtml(tx.tanggal)}</td>
+                  <td>${escapeHtml(formatDate(tx.tanggal))}</td>
                   <td>${escapeHtml(tx.product_name || tx.sku)}</td>
                   <td>${escapeHtml(tx.sku)}</td>
                   <td class="text-center">${escapeHtml(tx.qty)}</td>
-                  <td class="text-right">$${escapeHtml(Number(tx.harga_jual_sgd || 0).toFixed(2))}</td>
-                  <td class="text-right">$${escapeHtml(Number(tx.pendapatan_sgd || 0).toFixed(2))}</td>
+                  <td class="text-right">${escapeHtml(formatSgd(tx.harga_jual_sgd))}</td>
+                  <td class="text-right">${escapeHtml(formatSgd(tx.pendapatan_sgd))}</td>
                   ${invoiceType === 'customer' ? `<td>${escapeHtml(tx.metode_bayar || '-')}</td>` : ''}
                 </tr>
               `).join('')}

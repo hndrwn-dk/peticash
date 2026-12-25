@@ -1,7 +1,7 @@
 // Checks that stored values appear as plain text in the printed invoice.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildInvoiceHtml } from '../src/lib/invoice-print.ts';
+import { buildInvoiceHtml, formatDate, formatSgd } from '../src/lib/invoice-print.ts';
 
 const text = (name) => `${name} <b>"A" & 'B'</b>`;
 const escaped = (name) => `${name} &lt;b&gt;&quot;A&quot; &amp; &#39;B&#39;&lt;/b&gt;`;
@@ -52,6 +52,28 @@ test('a product without a name falls back to its escaped SKU', () => {
 test('ordinary values keep their printed cells', () => {
   const html = buildInvoiceHtml('customer', invoice({ metode_bayar: '' }));
   const cells = [...html.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]);
-  assert.deepEqual(cells, ['2025-10-01', 'Kopi', 'KOPI-1', '2', '$7.90', '$15.80', '-']);
+  assert.deepEqual(cells, ['1 Oct 2025', 'Kopi', 'KOPI-1', '2', '$7.90', '$15.80', '-']);
   assert.ok(html.includes('<p><strong>Customer:</strong> Budi</p>'));
+});
+
+test('dates print as day, month and year', () => {
+  assert.equal(formatDate('2025-10-27T00:00:00.000Z'), '27 Oct 2025');
+  assert.equal(formatDate('2027-01-01'), '1 Jan 2027');
+  assert.equal(formatDate('unknown'), 'unknown');
+});
+
+test('amounts have a thousands separator and two decimals', () => {
+  assert.equal(formatSgd('1100.00'), '$1,100.00');
+  assert.equal(formatSgd(5.5), '$5.50');
+  assert.equal(formatSgd(undefined), '$0.00');
+});
+
+test('the financial report formats dates and amounts in every row', () => {
+  const html = buildInvoiceHtml('financial', invoice(
+    { tanggal: '2025-10-17T00:00:00.000Z', qty: 200, harga_jual_sgd: '5.50', pendapatan_sgd: '1100.00' },
+    { totalRevenue: 1403 },
+  ));
+  const cells = [...html.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]);
+  assert.deepEqual(cells, ['17 Oct 2025', 'Kopi', 'KOPI-1', '200', '$5.50', '$1,100.00']);
+  assert.ok(html.includes('<p>$1,403.00</p>'));
 });

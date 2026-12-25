@@ -3,13 +3,13 @@
 import { useState, useEffect } from 'react';
 import Navigation from '@/components/Navigation';
 import Alert from '@/components/Alert';
-import { buildInvoiceHtml, type InvoiceData, type InvoiceType } from '@/lib/invoice-print';
-import { reportYears } from '@/lib/report-years';
+import { buildInvoiceHtml, formatDate, formatSgd, type InvoiceData, type InvoiceType } from '@/lib/invoice-print';
+import { currentPeriod, reportYears } from '@/lib/report-years';
 
 export default function InvoicePage() {
   const [invoiceType, setInvoiceType] = useState<InvoiceType>('customer');
   const [customerName, setCustomerName] = useState('');
-  const [period, setPeriod] = useState('');
+  const [period, setPeriod] = useState(() => currentPeriod());
   const [loading, setLoading] = useState(false);
   const [invoiceData, setInvoiceData] = useState<InvoiceData | null>(null);
   const [customers, setCustomers] = useState<string[]>([]);
@@ -23,9 +23,6 @@ export default function InvoicePage() {
   }>({ isOpen: false, title: '', message: '', type: 'info' });
 
   useEffect(() => {
-    // Set default to 2025-10 where the actual data exists
-    setPeriod('2025-10');
-    
     // Fetch customers from transactions
     fetchCustomers();
   }, []);
@@ -149,15 +146,6 @@ export default function InvoicePage() {
       printWindow.focus();
       printWindow.print();
       printWindow.close();
-    }
-  };
-
-  const formatCurrency = (amount: number, currency: 'IDR' | 'SGD') => {
-    const numAmount = Number(amount) || 0;
-    if (currency === 'IDR') {
-      return `Rp ${numAmount.toLocaleString('id-ID')}`;
-    } else {
-      return `$${numAmount.toFixed(2)}`;
     }
   };
 
@@ -310,7 +298,7 @@ export default function InvoicePage() {
                   </select>
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
-                  Selected period: {period} | Data available for 2025-10
+                  Selected period: {period}
                 </p>
               </div>
             )}
@@ -357,7 +345,7 @@ export default function InvoicePage() {
                     Total {invoiceType === 'customer' ? 'Amount' : 'Pendapatan'} (SGD)
                   </div>
                   <div className="text-2xl font-bold text-gray-900">
-                    {formatCurrency(invoiceType === 'customer' ? invoiceData.totalAmount : (invoiceData.totalRevenue || 0), 'SGD')}
+                    {formatSgd(invoiceType === 'customer' ? invoiceData.totalAmount : invoiceData.totalRevenue)}
                   </div>
                 </div>
                 <div className="bg-gray-50 p-4 rounded-lg">
@@ -410,7 +398,7 @@ export default function InvoicePage() {
                     {invoiceData.transactions.map((tx, index) => (
                       <tr key={index} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {tx.tanggal}
+                          {formatDate(tx.tanggal)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div>
@@ -422,10 +410,10 @@ export default function InvoicePage() {
                           {tx.qty}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
-                          {formatCurrency(tx.harga_jual_sgd || 0, 'SGD')}
+                          {formatSgd(tx.harga_jual_sgd)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
-                          {formatCurrency(tx.pendapatan_sgd || 0, 'SGD')}
+                          {formatSgd(tx.pendapatan_sgd)}
                         </td>
                         {invoiceType === 'customer' && (
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
