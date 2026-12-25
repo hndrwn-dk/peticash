@@ -5,7 +5,7 @@ import jwt from 'jsonwebtoken';
 // Force Node.js runtime for this API route
 export const runtime = 'nodejs';
 
-// Rate limiting store (in production, use Redis or database)
+// Failed logins per client address. Kept in memory, so each server instance counts on its own.
 const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_DURATION = 15 * 60 * 1000; // 15 minutes
@@ -13,32 +13,10 @@ const LOCKOUT_DURATION = 15 * 60 * 1000; // 15 minutes
 // POST /api/auth/login - Authenticate user with security measures
 export async function POST(request: NextRequest) {
   try {
+    // Vercel sets x-forwarded-for itself and does not pass on a value sent by the client
     const clientIP = request.headers.get('x-forwarded-for') || 
                     request.headers.get('x-real-ip') || 
                     'unknown';
-    
-    // Rate limiting check
-    const now = Date.now();
-    const attempts = loginAttempts.get(clientIP);
-    
-    if (attempts) {
-      if (attempts.count >= MAX_ATTEMPTS) {
-        const timeSinceLastAttempt = now - attempts.lastAttempt;
-        if (timeSinceLastAttempt < LOCKOUT_DURATION) {
-          const remainingTime = Math.ceil((LOCKOUT_DURATION - timeSinceLastAttempt) / 60000);
-          return NextResponse.json(
-            { 
-              success: false, 
-              error: `Terlalu banyak percobaan login. Coba lagi dalam ${remainingTime} menit.` 
-            },
-            { status: 429 }
-          );
-        } else {
-          // Reset attempts after lockout period
-          loginAttempts.delete(clientIP);
-        }
-      }
-    }
 
     const { username, password } = await request.json();
 
@@ -71,31 +49,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate username
-    if (username !== expectedUsername) {
-      // Record failed attempt
-      const currentAttempts = loginAttempts.get(clientIP) || { count: 0, lastAttempt: 0 };
-      loginAttempts.set(clientIP, { 
-        count: currentAttempts.count + 1, 
-        lastAttempt: now 
-      });
-      
+    // Check the limit and count the attempt in one step, with no await in between,
+    // so parallel requests are counted too
+    const now = Date.now();
+    const previous = loginAttempts.get(clientIP);
+    const remaining = previous ? previous.lastAttempt + LOCKOUT_DURATION - now : 0;
+    const count = previous && remaining > 0 ? previous.count : 0;
+    if (count >= MAX_ATTEMPTS) {
       return NextResponse.json(
-        { success: false, error: 'Username atau password salah' },
-        { status: 401 }
+        { success: false, error: `Terlalu banyak percobaan login. Coba lagi dalam ${Math.ceil(remaining / 60000)} menit.` },
+        { status: 429 }
       );
     }
+    loginAttempts.set(clientIP, { count: count + 1, lastAttempt: now });
 
-    // Validate password with bcrypt
-    const isValidPassword = await bcrypt.compare(password, expectedPasswordHash);
-    if (!isValidPassword) {
-      // Record failed attempt
-      const currentAttempts = loginAttempts.get(clientIP) || { count: 0, lastAttempt: 0 };
-      loginAttempts.set(clientIP, { 
-        count: currentAttempts.count + 1, 
-        lastAttempt: now 
-      });
-      
+    // Validate username, then password with bcrypt
+    if (username !== expectedUsername || !(await bcrypt.compare(password, expectedPasswordHash))) {
       return NextResponse.json(
         { success: false, error: 'Username atau password salah' },
         { status: 401 }
