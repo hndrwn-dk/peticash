@@ -152,7 +152,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500 mb-1">Total Produk</p>
-                <p className="text-3xl font-bold text-gray-900">{stats?.total_products || 0}</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.total_products || 0}</p>
               </div>
               <div className="w-12 h-12 bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl flex items-center justify-center shadow-sm">
                 <ProductIcon className="w-6 h-6 text-blue-600" />
@@ -164,7 +164,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500 mb-1">Total Transaksi</p>
-                <p className="text-3xl font-bold text-gray-900">{stats?.total_transactions || 0}</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.total_transactions || 0}</p>
               </div>
               <div className="w-12 h-12 bg-gradient-to-br from-green-50 to-green-100 rounded-2xl flex items-center justify-center shadow-sm">
                 <TransactionIcon className="w-6 h-6 text-green-600" />
@@ -176,7 +176,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500 mb-1">Total Pendapatan (SGD)</p>
-                <p className="text-3xl font-bold text-gray-900">
+                <p className="text-2xl font-bold text-gray-900">
                   ${Number(stats?.total_revenue_sgd || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </p>
               </div>
@@ -190,7 +190,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500 mb-1">Total Modal (IDR)</p>
-                <p className="text-3xl font-bold text-gray-900">
+                <p className="text-2xl font-bold text-gray-900">
                   Rp {Number(stats?.total_modal_idr || 0).toLocaleString('id-ID')}
                 </p>
               </div>
