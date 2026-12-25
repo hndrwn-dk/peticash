@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Navigation from '@/components/Navigation';
 import Alert from '@/components/Alert';
 import { buildInvoiceHtml, type InvoiceData, type InvoiceType } from '@/lib/invoice-print';
+import { reportYears } from '@/lib/report-years';
 
 export default function InvoicePage() {
   const [invoiceType, setInvoiceType] = useState<InvoiceType>('customer');
@@ -280,9 +281,9 @@ export default function InvoicePage() {
                     className="input-field flex-1"
                     required
                   >
-                    <option value="2024">2024</option>
-                    <option value="2025">2025</option>
-                    <option value="2026">2026</option>
+                    {reportYears().map((year) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
                   </select>
                   <select
                     id="month"
