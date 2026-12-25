@@ -6,6 +6,13 @@ export const runtime = 'nodejs';
 import jwt from 'jsonwebtoken';
 import { requireAuth } from '@/lib/auth';
 
+// Same limits as login. There is one account, so one counter is enough. Like the login counter,
+// it lives in memory, so each server instance counts on its own.
+const MAX_PASSWORD_LENGTH = 100;
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_DURATION = 15 * 60 * 1000; // 15 minutes
+let attempts = { count: 0, lastAttempt: 0 };
+
 // POST /api/auth/reset-password - Create the hash for a new password (requires current password).
 // The password only changes once the hash is set as AUTH_PASSWORD_HASH and the app is redeployed.
 export async function POST(request: NextRequest) {
@@ -31,6 +38,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Login rejects longer passwords
+    if (newPassword.length > MAX_PASSWORD_LENGTH) {
+      return NextResponse.json(
+        { success: false, error: `Password baru maksimal ${MAX_PASSWORD_LENGTH} karakter` },
+        { status: 400 }
+      );
+    }
+
     if (newPassword !== confirmPassword) {
       return NextResponse.json(
         { success: false, error: 'Konfirmasi password tidak sesuai' },
@@ -51,6 +66,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const now = Date.now();
+    const remaining = attempts.lastAttempt + LOCKOUT_DURATION - now;
+    if (remaining <= 0) {
+      attempts = { count: 0, lastAttempt: 0 };
+    } else if (attempts.count >= MAX_ATTEMPTS) {
+      return NextResponse.json(
+        { success: false, error: `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil(remaining / 60000)} menit.` },
+        { status: 429 }
+      );
+    }
+
+    // Count the attempt before the slow comparison, so parallel requests are counted too
+    attempts = { count: attempts.count + 1, lastAttempt: now };
+
     // Verify current password
     const isCurrentPasswordValid = await bcrypt.compare(currentPassword, currentPasswordHash);
     if (!isCurrentPasswordValid) {
@@ -59,6 +88,8 @@ export async function POST(request: NextRequest) {
         { status: 401 }
       );
     }
+
+    attempts = { count: 0, lastAttempt: 0 };
 
     // Generate new password hash
     const saltRounds = 12;

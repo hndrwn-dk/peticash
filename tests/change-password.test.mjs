@@ -73,6 +73,48 @@ test('the form reports a confirmation that does not match', async () => {
   await assert.rejects(submit({ confirmPassword: 'something-else' }), { message: 'Konfirmasi password tidak sesuai' });
 });
 
+test('the longest password that login accepts gets a hash', async () => {
+  const longest = 'x'.repeat(100);
+  assert.ok(await submit({ newPassword: longest, confirmPassword: longest }));
+});
+
+test('a password that login would reject as too long gets no hash', async () => {
+  const tooLong = 'x'.repeat(101);
+  await assert.rejects(
+    submit({ newPassword: tooLong, confirmPassword: tooLong }),
+    { message: 'Password baru maksimal 100 karakter' },
+  );
+});
+
+const wrong = () => submit({ currentPassword: 'not-the-password' });
+const failWrong = { message: 'Password saat ini salah' };
+const failLocked = { message: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' };
+
+test('a correct current password clears earlier wrong attempts', async () => {
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < 4; i++) await assert.rejects(wrong(), failWrong);
+    await submit();
+  }
+});
+
+test('five wrong attempts lock the route for 15 minutes', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  for (let i = 0; i < 5; i++) await assert.rejects(wrong(), failWrong);
+  await assert.rejects(submit(), failLocked);
+  t.mock.timers.tick(15 * 60 * 1000);
+  assert.ok(await submit());
+});
+
+test('attempts sent at the same time cannot pass the limit', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 15 * 60 * 1000 });
+  const results = await Promise.allSettled(Array.from({ length: 10 }, wrong));
+  const messages = results.map((r) => r.reason.message);
+  assert.equal(messages.filter((m) => m === failWrong.message).length, 5);
+  assert.equal(messages.filter((m) => m === failLocked.message).length, 5);
+  t.mock.timers.tick(15 * 60 * 1000);
+  assert.ok(await submit());
+});
+
 test('the form reports a failed connection', async () => {
   globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
   await assert.rejects(submit(), { message: 'Gagal membuat hash password' });
