@@ -5,11 +5,15 @@ import Link from 'next/link';
 import Navigation from '@/components/Navigation';
 import EditTransactionModal from '@/components/EditTransactionModal';
 import Alert from '@/components/Alert';
-// Icons removed for clean production build
+import Dialog from '@/components/Dialog';
+import { AddIcon, DeleteIcon, EditIcon } from '@/components/Icons';
+import { Empty, Loading, PageHeader, Stats } from '@/components/ui';
 import { Transaction } from '@/types';
-import { formatDate } from '@/lib/invoice-print';
+import { useLanguage } from '@/components/Language';
+import { formatSgd } from '@/lib/format';
 
 export default function TransactionsPage() {
+  const { t, tm, units, formatDate } = useLanguage();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedPeriod, setSelectedPeriod] = useState('');
@@ -52,25 +56,16 @@ export default function TransactionsPage() {
     }
   };
 
-  const formatCurrency = (amount: number, currency: 'IDR' | 'SGD') => {
-    const numAmount = Number(amount) || 0;
-    if (currency === 'IDR') {
-      return `Rp ${numAmount.toLocaleString('id-ID')}`;
-    } else {
-      return `$${numAmount.toFixed(2)}`;
-    }
-  };
-
   const getStatusBadge = (status?: string) => {
     switch (status) {
       case 'complete':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800">Complete</span>;
+        return <span className="badge badge-good">{t('Lengkap')}</span>;
       case 'incomplete':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 text-warning-800">Incomplete</span>;
+        return <span className="badge badge-warning">{t('Belum lengkap')}</span>;
       case 'invalid':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-error-100 text-error-800">Invalid</span>;
+        return <span className="badge badge-bad">{t('Tidak valid')}</span>;
       default:
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Unknown</span>;
+        return <span className="badge">{t('Tidak diketahui')}</span>;
     }
   };
 
@@ -99,15 +94,15 @@ export default function TransactionsPage() {
         setShowDeleteConfirm(null);
         setAlert({
           isOpen: true,
-          title: 'Success',
-          message: 'Transaction deleted successfully',
+          title: t('Berhasil'),
+          message: t('Transaksi dihapus'),
           type: 'success'
         });
       } else {
         setAlert({
           isOpen: true,
-          title: 'Error',
-          message: result.error || 'Failed to delete transaction',
+          title: t('Gagal'),
+          message: tm(result.error || 'Transaksi gagal dihapus.'),
           type: 'error'
         });
       }
@@ -115,8 +110,8 @@ export default function TransactionsPage() {
       console.error('Error deleting transaction:', error);
       setAlert({
         isOpen: true,
-        title: 'Error',
-        message: 'Error deleting transaction',
+        title: t('Gagal'),
+        message: t('Transaksi gagal dihapus.'),
         type: 'error'
       });
     }
@@ -140,15 +135,15 @@ export default function TransactionsPage() {
         setEditingTransaction(null);
         setAlert({
           isOpen: true,
-          title: 'Success',
-          message: 'Transaction updated successfully',
+          title: t('Berhasil'),
+          message: t('Transaksi disimpan'),
           type: 'success'
         });
       } else {
         setAlert({
           isOpen: true,
-          title: 'Error',
-          message: result.error || 'Failed to update transaction',
+          title: t('Gagal'),
+          message: tm(result.error || 'Transaksi gagal disimpan.'),
           type: 'error'
         });
       }
@@ -156,8 +151,8 @@ export default function TransactionsPage() {
       console.error('Error updating transaction:', error);
       setAlert({
         isOpen: true,
-        title: 'Error',
-        message: 'Error updating transaction',
+        title: t('Gagal'),
+        message: t('Transaksi gagal disimpan.'),
         type: 'error'
       });
     }
@@ -165,245 +160,155 @@ export default function TransactionsPage() {
 
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <>
       <Navigation />
-      
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Transaksi</h1>
-            <p className="text-gray-600">Lihat dan kelola transaksi penjualan Anda</p>
+
+      <main className="page">
+        <PageHeader title={t('Transaksi')} subtitle={t('Lihat dan kelola penjualan Anda')}>
+          <Link href="/invoice" className="btn-secondary">{t('Buat Invoice')}</Link>
+          <Link href="/transactions/new" className="btn-primary">
+            <AddIcon className="h-4 w-4" />
+            {t('Transaksi Baru')}
+          </Link>
+        </PageHeader>
+
+        <div className="mb-4 flex items-end gap-2">
+          <div className="flex-1 sm:max-w-xs">
+            <label htmlFor="period" className="field-label">{t('Periode')}</label>
+            <input
+              type="month"
+              id="period"
+              value={selectedPeriod}
+              onChange={(e) => setSelectedPeriod(e.target.value)}
+              className="input-field"
+            />
           </div>
-          <div className="flex flex-col sm:flex-row gap-3 mt-4 sm:mt-0">
-            <Link href="/invoice" className="btn-secondary flex items-center justify-center">
-              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Generate Invoice
-            </Link>
-            <Link href="/transactions/new" className="btn-primary flex items-center justify-center">
-              Transaksi Baru
-            </Link>
-          </div>
+          <button type="button" onClick={loadTransactions} className="btn-secondary">{t('Muat Ulang')}</button>
         </div>
 
-        {/* Filters */}
-        <div className="card mb-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <label htmlFor="period" className="block text-sm font-medium text-gray-700 mb-2">
-                Periode (YYYY-MM)
-              </label>
-              <input
-                type="month"
-                id="period"
-                value={selectedPeriod}
-                onChange={(e) => setSelectedPeriod(e.target.value)}
-                className="input-field"
-              />
-            </div>
-            <div className="flex items-end">
-              <button 
-                onClick={loadTransactions}
-                className="btn-secondary flex items-center justify-center"
-              >
-                Muat Ulang
-              </button>
-            </div>
-          </div>
-        </div>
+        <Stats
+          loading={loading}
+          items={[
+            { label: t('Total Pendapatan (SGD)'), value: formatSgd(transactions.reduce((sum, tx) => sum + (Number(tx.pendapatan_sgd) || 0), 0)) },
+            { label: t('Total Transaksi'), value: transactions.length },
+          ]}
+        />
 
-        {/* Transactions List */}
         <div className="card">
           {loading ? (
-            <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading transactions...</p>
-            </div>
+            <Loading label={t('Memuat transaksi...')} />
           ) : transactions.length === 0 ? (
-            <div className="text-center py-8">
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No transactions found</h3>
-              <p className="text-gray-600 mb-4">
-                {selectedPeriod 
-                  ? `No transactions found for ${selectedPeriod}`
-                  : 'Get started by recording your first transaction'
-                }
-              </p>
-              <Link href="/transactions/new" className="btn-primary">
-                New Transaction
-              </Link>
-            </div>
+            <Empty title={t('Tidak ada transaksi pada periode ini')}>{t('Pilih bulan lain atau catat penjualan baru.')}</Empty>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date & Product
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Quantity
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Pendapatan (SGD)
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Customer
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
-                    </th>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{t('Produk|satu')}</th>
+                  <th className="num hidden sm:table-cell">{t('Jumlah')}</th>
+                  <th className="hidden sm:table-cell">{t('Pelanggan')}</th>
+                  <th className="hidden lg:table-cell">{t('Status')}</th>
+                  <th className="num">{t('Pendapatan (SGD)')}</th>
+                  <th><span className="sr-only">{t('Aksi')}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {transactions.map((transaction, index) => (
+                  <tr key={transaction.id ?? index}>
+                    <td>
+                      <div className="break-words font-medium">{transaction.sku}</div>
+                      <div className="text-gray-500">{formatDate(transaction.tanggal)}</div>
+                      <div className="text-gray-500 sm:hidden">
+                        {units(transaction.qty)}{transaction.pelanggan ? ` · ${transaction.pelanggan}` : ''}
+                      </div>
+                      {transaction.catatan && <div className="text-xs text-gray-500">{transaction.catatan}</div>}
+                    </td>
+                    <td className="num hidden sm:table-cell">{transaction.qty}</td>
+                    <td className="hidden sm:table-cell">
+                      <div>{transaction.pelanggan || '-'}</div>
+                      <div className="text-gray-500">{tm(transaction.metode_bayar || '-')}</div>
+                    </td>
+                    <td className="hidden lg:table-cell">{getStatusBadge(transaction.status)}</td>
+                    <td className="num">
+                      <div className="font-medium">
+                        {transaction.pendapatan_sgd ? formatSgd(transaction.pendapatan_sgd) : '-'}
+                      </div>
+                      <div className="text-gray-500">@ {formatSgd(transaction.harga_jual_sgd)}</div>
+                    </td>
+                    <td className="num">
+                      <div className="flex flex-col justify-end sm:flex-row">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(transaction)}
+                          className="icon-button"
+                          title={t('Edit transaksi')}
+                          aria-label={`${t('Edit transaksi')} ${transaction.sku}, ${formatDate(transaction.tanggal)}`}
+                        >
+                          <EditIcon className="h-5 w-5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(transaction)}
+                          className="icon-button icon-button-danger"
+                          title={t('Hapus transaksi')}
+                          aria-label={`${t('Hapus transaksi')} ${transaction.sku}, ${formatDate(transaction.tanggal)}`}
+                        >
+                          <DeleteIcon className="h-5 w-5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {transactions.map((transaction, index) => (
-                    <tr key={index} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
-                          <div className="text-sm font-medium text-gray-900">{transaction.sku}</div>
-                          <div className="text-sm text-gray-500">{formatDate(transaction.tanggal)}</div>
-                          {transaction.catatan && (
-                            <div className="text-xs text-gray-400 mt-1">{transaction.catatan}</div>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {transaction.qty}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">
-                          {transaction.pendapatan_sgd 
-                            ? formatCurrency(transaction.pendapatan_sgd, 'SGD')
-                            : '-'
-                          }
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          @ ${transaction.harga_jual_sgd ? Number(transaction.harga_jual_sgd).toFixed(2) : '0.00'}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">{transaction.pelanggan || '-'}</div>
-                        <div className="text-xs text-gray-500">{transaction.metode_bayar || '-'}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {getStatusBadge(transaction.status)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex justify-end space-x-2">
-                          <button
-                            onClick={() => handleEdit(transaction)}
-                            className="text-blue-600 hover:text-blue-900 p-1 rounded"
-                            title="Edit Transaction"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                          </button>
-                          <button
-                            onClick={() => handleDelete(transaction)}
-                            className="text-red-600 hover:text-red-900 p-1 rounded"
-                            title="Delete Transaction"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
-
-        {/* Summary */}
-        {!loading && transactions.length > 0 && (
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white rounded-lg border border-gray-200 p-4">
-              <div className="text-sm font-medium text-gray-600">Total Transactions</div>
-              <div className="text-2xl font-bold text-gray-900">{transactions.length}</div>
-            </div>
-            <div className="bg-white rounded-lg border border-gray-200 p-4">
-              <div className="text-sm font-medium text-gray-600">Total Pendapatan (SGD)</div>
-              <div className="text-2xl font-bold text-gray-900">
-                {formatCurrency(
-                  transactions.reduce((sum, tx) => sum + (Number(tx.pendapatan_sgd) || 0), 0),
-                  'SGD'
-                )}
-              </div>
-            </div>
-          </div>
-        )}
       </main>
 
-      {/* Edit Transaction Modal */}
-      {editingTransaction && (
-        <EditTransactionModal
-          transaction={editingTransaction}
-          onSave={handleSaveEdit}
-          onCancel={() => setEditingTransaction(null)}
-        />
-      )}
+      <Dialog open={!!editingTransaction} onClose={() => setEditingTransaction(null)} labelledBy="edit-title" wide>
+        {editingTransaction && (
+          <EditTransactionModal
+            transaction={editingTransaction}
+            onSave={handleSaveEdit}
+            onCancel={() => setEditingTransaction(null)}
+          />
+        )}
+      </Dialog>
 
-      {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <h3 className="text-lg font-medium text-gray-900 mb-4">⚠️ Delete Transaction</h3>
-            <div className="mb-6">
-              <p className="text-gray-600 mb-4">
-                Are you sure you want to delete this transaction?
-              </p>
-              <div className="bg-gray-50 p-3 rounded-md mb-4">
-                <p className="text-sm"><strong>SKU:</strong> {showDeleteConfirm.sku}</p>
-                <p className="text-sm"><strong>Date:</strong> {formatDate(showDeleteConfirm.tanggal)}</p>
-                <p className="text-sm"><strong>Quantity:</strong> {showDeleteConfirm.qty}</p>
-                <p className="text-sm"><strong>Pendapatan:</strong> {showDeleteConfirm.pendapatan_sgd ? formatCurrency(showDeleteConfirm.pendapatan_sgd, 'SGD') : '-'}</p>
-              </div>
-              <p className="text-red-600 text-sm font-medium mb-3">
-                This action cannot be undone. Type "DELETE" to confirm:
-              </p>
-              <input
-                type="text"
-                value={deleteConfirmText}
-                onChange={(e) => setDeleteConfirmText(e.target.value)}
-                placeholder="Type DELETE to confirm"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-              />
-            </div>
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowDeleteConfirm(null);
-                  setDeleteConfirmText('');
-                }}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDelete}
-                disabled={deleteConfirmText !== 'DELETE'}
-                className={`px-4 py-2 text-sm font-medium text-white rounded-md ${
-                  deleteConfirmText === 'DELETE' 
-                    ? 'bg-red-600 hover:bg-red-700' 
-                    : 'bg-gray-400 cursor-not-allowed'
-                }`}
-              >
-                Delete Transaction
+      <Dialog open={!!showDeleteConfirm} onClose={() => setShowDeleteConfirm(null)} labelledBy="delete-title">
+        {showDeleteConfirm && (
+          <>
+            <h2 id="delete-title" className="dialog-title">{t('Hapus transaksi ini?')}</h2>
+            <dl className="my-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 rounded-xl bg-gray-50 p-4 text-sm">
+              <dt className="text-gray-500">SKU</dt>
+              <dd className="text-right font-medium">{showDeleteConfirm.sku}</dd>
+              <dt className="text-gray-500">{t('Tanggal')}</dt>
+              <dd className="text-right font-medium">{formatDate(showDeleteConfirm.tanggal)}</dd>
+              <dt className="text-gray-500">{t('Jumlah')}</dt>
+              <dd className="text-right font-medium">{showDeleteConfirm.qty}</dd>
+              <dt className="text-gray-500">{t('Pendapatan')}</dt>
+              <dd className="text-right font-medium">{formatSgd(showDeleteConfirm.pendapatan_sgd)}</dd>
+            </dl>
+            <label htmlFor="delete-confirm" className="field-label">
+              {t('Transaksi tidak bisa dikembalikan. Ketik {word} untuk melanjutkan.', { word: t('HAPUS') })}
+            </label>
+            <input
+              type="text"
+              id="delete-confirm"
+              autoComplete="off"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              className="input-field"
+            />
+            <div className="dialog-actions">
+              <button type="button" onClick={() => setShowDeleteConfirm(null)} className="btn-secondary">{t('Batal')}</button>
+              <button type="button" onClick={confirmDelete} disabled={deleteConfirmText !== t('HAPUS')} className="btn-danger">
+                {t('Hapus Transaksi')}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Dialog>
 
-      {/* Alert Component */}
       <Alert
         isOpen={alert.isOpen}
         onClose={() => setAlert({ ...alert, isOpen: false })}
@@ -411,6 +316,6 @@ export default function TransactionsPage() {
         message={alert.message}
         type={alert.type}
       />
-    </div>
+    </>
   );
 }

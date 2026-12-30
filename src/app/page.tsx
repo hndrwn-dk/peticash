@@ -1,43 +1,62 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { DashboardStats, Transaction, Product } from '@/types';
-import { CashIcon, ProductIcon, TransactionIcon, ReportIcon, AddIcon } from '@/components/Icons';
+import { AddIcon } from '@/components/Icons';
 import Navigation from '@/components/Navigation';
-import { 
-  DashboardChart, 
-  RevenueChart, 
-  StockChart, 
-  OrderTypesChart, 
-  PaymentMethodsChart,
-  generateSampleRevenueData, 
-  generateSampleModalData, 
-  generateSampleTransactionData 
-} from '@/components/Charts';
-import Alert from '@/components/Alert';
+import { BarList, MonthlyColumns } from '@/components/Charts';
+import { Empty, Loading, PageHeader, Segmented, Stats } from '@/components/ui';
 import { summarizeDashboard } from '@/lib/dashboard-summary';
-import { formatDate } from '@/lib/invoice-print';
+import { useLanguage } from '@/components/Language';
+import { formatIdr, formatSgd } from '@/lib/format';
 import { currentPeriod } from '@/lib/report-years';
 
+type Months = 1 | 3 | 6;
+type StockFilter = 'category' | 'location' | 'combined';
+
+interface ChartData {
+  labels: string[];
+  revenue: number[];
+  paymentMethods: Record<string, number>;
+  orderTypes: Record<string, number>;
+  stockLevels: Record<string, number>;
+  stockByLocation: Record<string, Record<string, number>>;
+  stockByProductLocation: Record<string, number>;
+}
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+function stockBy(filter: StockFilter, data: ChartData): Record<string, number> {
+  if (filter === 'category') return data.stockLevels;
+  if (filter === 'combined') return data.stockByProductLocation;
+  return Object.fromEntries(
+    Object.entries(data.stockByLocation).map(([location, categories]) => [location, sum(Object.values(categories))])
+  );
+}
+
+function paymentShares(counts: Record<string, number>): Record<string, number> {
+  const total = sum(Object.values(counts));
+  return Object.fromEntries(Object.entries(counts).map(([method, count]) => [method, Math.round((count / total) * 100)]));
+}
+
+const translateKeys = (data: Record<string, number>, tm: (key: string) => string) =>
+  Object.fromEntries(Object.entries(data).map(([key, value]) => [tm(key), value]));
+
 export default function HomePage() {
+  const { t, tm, units, formatDate, formatMonthLabel } = useLanguage();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [chartData, setChartData] = useState<any>(null);
+  const [chartData, setChartData] = useState<ChartData | null>(null);
   const [chartsLoading, setChartsLoading] = useState(true);
-  const [chartTimeRange, setChartTimeRange] = useState<1 | 3 | 6>(1);
-  const [stockFilter, setStockFilter] = useState<'category' | 'location' | 'combined'>('category');
+  const [chartTimeRange, setChartTimeRange] = useState<Months>(3);
+  const [stockFilter, setStockFilter] = useState<StockFilter>('category');
   const [dbStatus, setDbStatus] = useState<any>(null);
-  const [alert, setAlert] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    type: 'success' | 'error' | 'warning' | 'info';
-  }>({ isOpen: false, title: '', message: '', type: 'info' });
+  const latestChartRequest = useRef(0);
 
   useEffect(() => {
     loadDashboardData();
-    loadChartData();
+    loadChartData(chartTimeRange);
     checkDbStatus();
   }, []);
 
@@ -53,32 +72,32 @@ export default function HomePage() {
     }
   };
 
-  const loadChartData = async (months: number = chartTimeRange) => {
+  const loadChartData = async (months: Months) => {
+    // Only the newest request may update the charts, however the answers arrive
+    const request = ++latestChartRequest.current;
+    setChartsLoading(true);
+    let next: ChartData | null = null;
     try {
-      setChartsLoading(true);
       const response = await fetch(`/api/dashboard/stats?months=${months}&t=${Date.now()}`);
       const data = await response.json();
-      
-      if (data.success) {
-        setChartData(data.data);
-      }
+      if (data.success) next = data.data;
     } catch (error) {
       console.error('Error loading chart data:', error);
-    } finally {
-      setChartsLoading(false);
     }
+    if (request !== latestChartRequest.current) return;
+    setChartData(next);
+    setChartsLoading(false);
   };
 
-  const handleTimeRangeChange = (months: 1 | 3 | 6) => {
+  const handleTimeRangeChange = (months: Months) => {
     setChartTimeRange(months);
     loadChartData(months);
   };
 
-
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      
+
       const [productsRes, transactionsRes] = await Promise.all([
         fetch('/api/products'),
         fetch('/api/transactions')
@@ -98,365 +117,160 @@ export default function HomePage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading dashboard...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-gray-50">
+    <>
       <Navigation />
-      {/* Database Warning Banner */}
-      {dbStatus?.is_ephemeral && (
-        <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <svg className="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-              </svg>
-            </div>
-            <div className="ml-3">
-              <p className="text-sm text-yellow-700">
-                <strong>⚠️ Data Persistence Warning:</strong> {dbStatus.warning} 
-                <span className="ml-2 text-xs">
-                  For production use, consider upgrading to a persistent database solution.
-                </span>
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
-
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 lg:px-8 py-8">
-        {/* Welcome Section */}
-        <div className="mb-10">
-          <div>
-            <h2 className="text-3xl font-bold text-gray-900 mb-3">Dashboard</h2>
-            <p className="text-lg text-gray-600">
-              Pembukuan penjualan retail dengan modal IDR dan penjualan SGD
-            </p>
-          </div>
-        </div>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-          <Link href="/products" className="stats-card hover:shadow-lg transition-shadow cursor-pointer">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500 mb-1">Total Produk</p>
-                <p className="text-2xl font-bold text-gray-900">{stats?.total_products || 0}</p>
-              </div>
-              <div className="w-12 h-12 bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl flex items-center justify-center shadow-sm">
-                <ProductIcon className="w-6 h-6 text-blue-600" />
-              </div>
-            </div>
+      <main className="page">
+        <PageHeader title="Dashboard" subtitle={t('Pembukuan penjualan retail dengan modal IDR dan penjualan SGD')}>
+          <Link href="/products/new" className="btn-secondary">{t('Tambah Produk')}</Link>
+          <Link href="/transactions/new" className="btn-primary">
+            <AddIcon className="h-4 w-4" />
+            {t('Transaksi Baru')}
           </Link>
+        </PageHeader>
 
-          <Link href="/transactions" className="stats-card hover:shadow-lg transition-shadow cursor-pointer">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500 mb-1">Total Transaksi</p>
-                <p className="text-2xl font-bold text-gray-900">{stats?.total_transactions || 0}</p>
-              </div>
-              <div className="w-12 h-12 bg-gradient-to-br from-green-50 to-green-100 rounded-2xl flex items-center justify-center shadow-sm">
-                <TransactionIcon className="w-6 h-6 text-green-600" />
-              </div>
-            </div>
-          </Link>
+        {dbStatus?.is_ephemeral && (
+          <p role="alert" className="mb-6 rounded-2xl bg-yellow-100 px-5 py-4 text-sm text-yellow-900">
+            <strong>{t('Data bisa hilang.')}</strong> {tm(dbStatus.warning)} {t('Gunakan database permanen untuk pemakaian sehari-hari.')}
+          </p>
+        )}
 
-          <div className="stats-card">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500 mb-1">Total Pendapatan (SGD)</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  ${Number(stats?.total_revenue_sgd || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-2xl flex items-center justify-center shadow-sm">
-                <CashIcon className="w-6 h-6 text-emerald-600" />
-              </div>
-            </div>
-          </div>
+        <Stats
+          lead
+          loading={loading}
+          items={[
+            { label: t('Total Pendapatan (SGD)'), value: formatSgd(stats?.total_revenue_sgd) },
+            { label: t('Total Modal (IDR)'), value: formatIdr(stats?.total_modal_idr) },
+            { label: t('Total Transaksi'), value: stats?.total_transactions ?? 0 },
+            { label: t('Total Produk'), value: stats?.total_products ?? 0 },
+          ]}
+        />
 
-          <div className="stats-card">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500 mb-1">Total Modal (IDR)</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  Rp {Number(stats?.total_modal_idr || 0).toLocaleString('id-ID')}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-gradient-to-br from-orange-50 to-orange-100 rounded-2xl flex items-center justify-center shadow-sm">
-                <CashIcon className="w-6 h-6 text-orange-600" />
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 mt-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="section-title">{t('Tren Bisnis')}</h2>
+          <Segmented
+            label={t('Rentang waktu')}
+            value={chartTimeRange}
+            onChange={handleTimeRangeChange}
+            options={[
+              { value: 1, label: t('1 Bulan') },
+              { value: 3, label: t('3 Bulan') },
+              { value: 6, label: t('6 Bulan') },
+            ]}
+          />
         </div>
 
-        {/* Quick Actions */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
-          <Link href="/transactions/new" className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-medium py-3 px-4 rounded-2xl transition-all duration-200 flex items-center justify-center space-x-2 shadow-lg hover:shadow-xl backdrop-blur-sm transform hover:scale-105">
-            <AddIcon className="w-4 h-4" />
-            <span>Transaksi Baru</span>
-          </Link>
-          <Link href="/products/new" className="bg-white hover:bg-gray-50 text-gray-700 font-medium py-3 px-4 rounded-2xl border border-gray-200 transition-all duration-200 flex items-center justify-center space-x-2 shadow-lg hover:shadow-xl backdrop-blur-sm transform hover:scale-105">
-            <AddIcon className="w-4 h-4" />
-            <span>Tambah Produk</span>
-          </Link>
-          <Link href="/products" className="bg-white hover:bg-gray-50 text-gray-700 font-medium py-3 px-4 rounded-2xl border border-gray-200 transition-all duration-200 flex items-center justify-center space-x-2 shadow-lg hover:shadow-xl backdrop-blur-sm transform hover:scale-105">
-            <ProductIcon className="w-4 h-4" />
-            <span>Cari Produk</span>
-          </Link>
-          <Link href="/reports" className="bg-white hover:bg-gray-50 text-gray-700 font-medium py-3 px-4 rounded-2xl border border-gray-200 transition-all duration-200 flex items-center justify-center space-x-2 shadow-lg hover:shadow-xl backdrop-blur-sm transform hover:scale-105">
-            <ReportIcon className="w-4 h-4" />
-            <span>Laporan</span>
-          </Link>
-        </div>
-
-        {/* Charts Section */}
-        <div className="mb-10">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4 sm:mb-0">Tren Bisnis</h2>
-            
-            {/* Time Range Selector and Refresh Button */}
-            <div className="flex items-center space-x-3">
-              <button
-                onClick={() => loadChartData(chartTimeRange)}
-                className="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors"
-                title="Refresh Data"
-              >
-                🔄 Refresh
-              </button>
-              <div className="flex bg-gray-100 rounded-lg p-1">
-                <button
-                onClick={() => handleTimeRangeChange(1)}
-                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                  chartTimeRange === 1
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                1 Bulan
-              </button>
-              <button
-                onClick={() => handleTimeRangeChange(3)}
-                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                  chartTimeRange === 3
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                3 Bulan
-              </button>
-              <button
-                onClick={() => handleTimeRangeChange(6)}
-                className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                  chartTimeRange === 6
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                6 Bulan
-              </button>
-            </div>
-            </div>
-          </div>
-
-          {chartsLoading ? (
-            <div className="text-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-4"></div>
-              <p className="text-gray-600">Memuat data grafik...</p>
-            </div>
-          ) : chartData ? (
-            <>
-              {/* Debug logging */}
-              {console.log('Chart Data:', chartData)}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-                <DashboardChart
-                  data={{
-                    labels: chartData.labels,
-                    datasets: [{
-                      label: 'Pendapatan (SGD)',
-                      data: chartData.revenue.length > 0 ? chartData.revenue : [0],
-                      borderColor: '#3b82f6',
-                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                      fill: true,
-                      tension: 0.4,
-                    }]
-                  }}
-                  title="Pendapatan"
-                  type={chartData.labels.length === 1 ? "bar" : "line"}
-                  timeRange={chartTimeRange}
-                />
-                <div>
-                  {/* Stock Filter Controls */}
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-gray-900">Stock Produk</h3>
-                    <div className="flex bg-gray-100 rounded-lg p-1">
-                      <button
-                        onClick={() => setStockFilter('category')}
-                        className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${
-                          stockFilter === 'category'
-                            ? 'bg-white text-gray-900 shadow-sm'
-                            : 'text-gray-600 hover:text-gray-900'
-                        }`}
-                      >
-                        Kategori
-                      </button>
-                      <button
-                        onClick={() => setStockFilter('location')}
-                        className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${
-                          stockFilter === 'location'
-                            ? 'bg-white text-gray-900 shadow-sm'
-                            : 'text-gray-600 hover:text-gray-900'
-                        }`}
-                      >
-                        Lokasi
-                      </button>
-                      <button
-                        onClick={() => setStockFilter('combined')}
-                        className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${
-                          stockFilter === 'combined'
-                            ? 'bg-white text-gray-900 shadow-sm'
-                            : 'text-gray-600 hover:text-gray-900'
-                        }`}
-                      >
-                        Detail
-                      </button>
-                    </div>
-                  </div>
-                  <StockChart 
-                    data={chartData}
-                    title=""
-                    filterBy={stockFilter}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                <OrderTypesChart 
-                  data={{
-                    labels: Object.keys(chartData.orderTypes).length > 0 ? Object.keys(chartData.orderTypes) : ['No Data'],
-                    values: Object.values(chartData.orderTypes).length > 0 ? Object.values(chartData.orderTypes) : [0]
-                  }}
-                  title="Kategori Produk"
-                />
-                <PaymentMethodsChart 
-                  data={{
-                    labels: Object.keys(chartData.paymentMethods),
-                    values: (() => {
-                      const counts = Object.values(chartData.paymentMethods) as number[];
-                      const total = counts.reduce((sum: number, count: number) => sum + count, 0);
-                      return counts.map(count => total > 0 ? Math.round((count / total) * 100) : 0);
-                    })()
-                  }}
-                  title="Metode Pembayaran"
-                />
-              </div>
-            </>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-              <DashboardChart
-                data={generateSampleRevenueData()}
-                title="Pendapatan Bulanan (SGD) - Sample Data"
-                type="line"
+        {chartData ? (
+          <div aria-busy={chartsLoading} className={`grid gap-4 transition-opacity lg:grid-cols-2 ${chartsLoading ? 'opacity-60' : ''}`}>
+            <section className="card">
+              <h3 className="mb-5 font-semibold">{t('Pendapatan (SGD)')}</h3>
+              <MonthlyColumns
+                labels={chartData.labels.map(formatMonthLabel)}
+                values={chartData.revenue}
+                format={formatSgd}
+                empty={t('Belum ada penjualan pada rentang ini.')}
               />
-              <DashboardChart
-                data={generateSampleModalData()}
-                title="Modal Bulanan (IDR) - Sample Data"
-                type="line"
+            </section>
+
+            <section className="card">
+              <h3 className="mb-5 font-semibold">{t('Penjualan per Kategori (SGD)')}</h3>
+              <BarList data={chartData.orderTypes} format={formatSgd} empty={t('Belum ada penjualan pada rentang ini.')} />
+            </section>
+
+            <section className="card">
+              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h3 className="font-semibold">{t('Stok Produk')}</h3>
+                <Segmented
+                  label={t('Kelompokkan stok')}
+                  value={stockFilter}
+                  onChange={setStockFilter}
+                  options={[
+                    { value: 'category', label: t('Kategori') },
+                    { value: 'location', label: t('Lokasi') },
+                    { value: 'combined', label: t('Detail') },
+                  ]}
+                />
+              </div>
+              <BarList data={stockBy(stockFilter, chartData)} format={units} empty={t('Belum ada stok.')} />
+            </section>
+
+            <section className="card">
+              <h3 className="mb-5 font-semibold">{t('Metode Pembayaran')}</h3>
+              <BarList
+                data={translateKeys(paymentShares(chartData.paymentMethods), tm)}
+                format={(value) => `${value}%`}
+                empty={t('Belum ada pembayaran pada rentang ini.')}
               />
-            </div>
-          )}
-        </div>
-
-        {/* Recent Activity */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Recent Transactions */}
-          <div className="card">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Transaksi Terbaru</h3>
-              <Link href="/transactions" className="text-primary-500 hover:text-primary-600 text-sm font-medium">
-                Lihat Semua
-              </Link>
-            </div>
-            <div className="space-y-3">
-              {stats?.recent_transactions && stats.recent_transactions.length > 0 ? (
-                stats.recent_transactions.map((tx, index) => (
-                  <div key={index} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-b-0">
-                    <div>
-                      <p className="font-medium text-gray-900">{tx.sku}</p>
-                      <p className="text-sm text-gray-600">{formatDate(tx.tanggal)} • Jumlah: {tx.qty}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-medium text-gray-900">
-                        SGD {Number(tx.pendapatan_sgd || 0).toFixed(2)}
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        IDR {Number(tx.modal_total_IDR || 0).toLocaleString('id-ID')}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-gray-500 text-center py-4">No transactions yet</p>
-              )}
-            </div>
+            </section>
           </div>
-
-          {/* Top Products */}
+        ) : chartsLoading ? (
+          <div className="card"><Loading label={t('Memuat data grafik...')} /></div>
+        ) : (
           <div className="card">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Produk Terlaris (Bulan Ini)</h3>
-              <Link href="/reports" className="text-primary-500 hover:text-primary-600 text-sm font-medium">
-                Lihat Laporan
-              </Link>
-            </div>
-            <div className="space-y-3">
-              {stats?.top_products && stats.top_products.length > 0 ? (
-                stats.top_products.map((product, index) => (
-                  <div key={product.sku} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-b-0">
-                    <div className="flex items-center">
-                      <span className="w-6 h-6 bg-primary-100 text-primary-600 rounded-full flex items-center justify-center text-sm font-medium mr-3">
-                        {index + 1}
-                      </span>
-                      <div>
-                        <p className="font-medium text-gray-900">{product.nama}</p>
-                        <p className="text-sm text-gray-600">{product.sku}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-medium text-gray-900">
-                        SGD {Number(product.revenue).toFixed(2)}
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        Jumlah: {product.qty_sold}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-gray-500 text-center py-4">No sales data yet</p>
-              )}
-            </div>
+            <Empty title={t('Grafik tidak dapat dimuat')}>
+              <button type="button" onClick={() => loadChartData(chartTimeRange)} className="btn-secondary mt-3">{t('Coba lagi')}</button>
+            </Empty>
           </div>
+        )}
+
+        <div className="mt-10 grid gap-4 lg:grid-cols-2">
+          <section className="card">
+            <div className="mb-3 flex items-center justify-between gap-4">
+              <h2 className="section-title">{t('Transaksi Terbaru')}</h2>
+              <Link href="/transactions" className="link">{t('Lihat semua')}</Link>
+            </div>
+            {loading ? (
+              <Loading label={t('Memuat transaksi...')} />
+            ) : stats?.recent_transactions?.length ? (
+              <ul className="divide-y divide-gray-100">
+                {stats.recent_transactions.map((tx, index) => (
+                  <li key={tx.id ?? index} className="flex items-center justify-between gap-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{tx.sku}</p>
+                      <p className="text-sm text-gray-500">{formatDate(tx.tanggal)} · {units(tx.qty)}</p>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="font-medium">{formatSgd(tx.pendapatan_sgd)}</p>
+                      <p className="text-sm text-gray-500">{formatIdr(tx.modal_total_IDR)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty title={t('Belum ada transaksi')}>{t('Penjualan yang Anda catat muncul di sini.')}</Empty>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="mb-3 flex items-center justify-between gap-4">
+              <h2 className="section-title">{t('Produk Terlaris (Bulan Ini)')}</h2>
+              <Link href="/reports" className="link">{t('Lihat laporan')}</Link>
+            </div>
+            {loading ? (
+              <Loading label={t('Memuat produk...')} />
+            ) : stats?.top_products?.length ? (
+              <ol className="divide-y divide-gray-100">
+                {stats.top_products.map((product, index) => (
+                  <li key={product.sku} className="flex items-center gap-4 py-3">
+                    <span className="w-4 shrink-0 text-center font-semibold tabular-nums text-gray-500">{index + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{product.nama}</p>
+                      <p className="truncate text-sm text-gray-500">{product.sku}</p>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="font-medium">{formatSgd(product.revenue)}</p>
+                      <p className="text-sm text-gray-500">{units(product.qty_sold)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <Empty title={t('Belum ada penjualan bulan ini')} />
+            )}
+          </section>
         </div>
       </main>
-
-      <Alert
-        isOpen={alert.isOpen}
-        onClose={() => setAlert(prev => ({ ...prev, isOpen: false }))}
-        title={alert.title}
-        message={alert.message}
-        type={alert.type}
-      />
-    </div>
+    </>
   );
 }

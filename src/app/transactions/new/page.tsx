@@ -7,8 +7,12 @@ import Alert from '@/components/Alert';
 import Link from 'next/link';
 import { TransactionFormData, Product } from '@/types';
 import { ArrowLeftIcon } from '@/components/Icons';
+import { PageHeader } from '@/components/ui';
+import { useLanguage } from '@/components/Language';
+import { formatSgd } from '@/lib/format';
 
 export default function NewTransactionPage() {
+  const { t, tm } = useLanguage();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
@@ -34,7 +38,7 @@ export default function NewTransactionPage() {
     apply_gst: false,
     gst_rate: '0.09',
     pelanggan: '',
-    metode_bayar: 'Tunai',
+    metode_bayar: t('Tunai'),
     catatan: ''
   });
 
@@ -44,7 +48,6 @@ export default function NewTransactionPage() {
     const price = parseFloat(formData.harga_jual_sgd) || 0;
     return (qty * price).toFixed(2);
   };
-
 
   useEffect(() => {
     loadProducts();
@@ -73,10 +76,8 @@ export default function NewTransactionPage() {
         (product.kategori && product.kategori.toLowerCase().includes(searchQuery.toLowerCase()))
       );
       setFilteredProducts(filtered);
-      setShowProductList(true);
     } else {
       setFilteredProducts(products.slice(0, 5)); // Show recent 5
-      setShowProductList(false);
     }
   }, [searchQuery, products]);
 
@@ -94,7 +95,6 @@ export default function NewTransactionPage() {
   };
 
   const selectProduct = (product: Product) => {
-    console.log('Selecting product:', product);
     setSelectedProduct(product);
     setSearchQuery(product.nama);
     setShowProductList(false);
@@ -117,6 +117,7 @@ export default function NewTransactionPage() {
 
   const handleProductSearch = (value: string) => {
     setSearchQuery(value);
+    setShowProductList(true);
     
     // If user types an SKU directly, try to find and select the product
     const directProduct = products.find(p => 
@@ -147,8 +148,8 @@ export default function NewTransactionPage() {
     if (!formData.sku || !formData.qty || !formData.harga_jual_sgd) {
       setAlert({
         isOpen: true,
-        title: 'Data Tidak Lengkap',
-        message: 'SKU, Kuantitas, dan Harga Jual wajib diisi.',
+        title: t('Data Tidak Lengkap'),
+        message: t('SKU, Kuantitas, dan Harga Jual wajib diisi.'),
         type: 'warning'
       });
       return;
@@ -186,8 +187,8 @@ export default function NewTransactionPage() {
       if (result.success) {
         setAlert({
           isOpen: true,
-          title: 'Berhasil',
-          message: 'Transaksi berhasil disimpan!',
+          title: t('Berhasil'),
+          message: t('Transaksi disimpan'),
           type: 'success'
         });
         setTimeout(() => {
@@ -196,8 +197,8 @@ export default function NewTransactionPage() {
       } else {
         setAlert({
           isOpen: true,
-          title: 'Gagal Menyimpan',
-          message: result.error || 'Gagal menyimpan transaksi.',
+          title: t('Gagal Menyimpan'),
+          message: tm(result.error || 'Transaksi gagal disimpan.'),
           type: 'error'
         });
       }
@@ -205,8 +206,8 @@ export default function NewTransactionPage() {
       console.error('Error saving transaction:', error);
       setAlert({
         isOpen: true,
-        title: 'Error',
-        message: 'Gagal menyimpan transaksi.',
+        title: t('Gagal'),
+        message: t('Transaksi gagal disimpan.'),
         type: 'error'
       });
     } finally {
@@ -225,34 +226,26 @@ export default function NewTransactionPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div>
       <Navigation />
-      
-      <main className="max-w-4xl mx-auto px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <Link 
-            href="/transactions" 
-            className="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 mb-4"
-          >
-            <ArrowLeftIcon className="w-4 h-4" />
-            <span>Kembali ke Transaksi</span>
-          </Link>
-          <h1 className="text-3xl font-bold text-gray-900">Transaksi Baru</h1>
-          <p className="text-lg text-gray-600 mt-2">Catat penjualan baru</p>
-        </div>
 
-        {/* Form */}
+      <main className="page page-narrow">
+        <Link href="/transactions" className="back-link">
+          <ArrowLeftIcon className="h-4 w-4" />
+          {t('Transaksi')}
+        </Link>
+        <PageHeader title={t('Transaksi Baru')} subtitle={t('Catat penjualan baru')} />
+
         <div className="card">
-          <form onSubmit={handleSubmit} className="space-y-8">
+          <form onSubmit={handleSubmit}>
             {/* Basic Information */}
-            <div className="border-b border-gray-100 pb-8">
-              <h3 className="text-xl font-semibold text-gray-900 mb-6">Informasi Dasar</h3>
+            <div className="form-section">
+              <h2 className="section-title mb-5">{t('Informasi Dasar')}</h2>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label htmlFor="tanggal" className="block text-sm font-medium text-gray-700 mb-2">
-                    Tanggal *
+                  <label htmlFor="tanggal" className="field-label">
+                    {t('Tanggal')} *
                   </label>
                   <input
                     type="date"
@@ -266,13 +259,14 @@ export default function NewTransactionPage() {
                 </div>
 
                 <div className="relative product-dropdown-container">
-                  <label htmlFor="product" className="block text-sm font-medium text-gray-700 mb-2">
-                    Produk *
+                  <label htmlFor="product" className="field-label">
+                    {t('Produk|satu')} *
                   </label>
                   <input
                     type="text"
                     id="product"
-                    placeholder="Cari produk berdasarkan nama atau SKU..."
+                    autoComplete="off"
+                    placeholder={t('Cari nama atau SKU')}
                     value={searchQuery}
                     onChange={(e) => handleProductSearch(e.target.value)}
                     onFocus={() => setShowProductList(true)}
@@ -282,23 +276,22 @@ export default function NewTransactionPage() {
                   
                   {/* Product Dropdown */}
                   {showProductList && filteredProducts.length > 0 && (
-                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-60 overflow-y-auto">
+                    <div className="suggestions">
                       {filteredProducts.map((product) => (
-                        <div
+                        <button
                           key={product.sku}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            selectProduct(product);
-                          }}
-                          className="px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                          type="button"
+                          onClick={() => selectProduct(product)}
+                          className="suggestion"
                         >
-                          <div className="font-medium text-gray-900">{product.nama}</div>
-                          <div className="text-sm text-gray-500">{product.sku}</div>
-                          {product.default_harga_jual_sgd && (
-                            <div className="text-sm text-gray-600">SGD {product.default_harga_jual_sgd}</div>
-                          )}
-                        </div>
+                          <span className="flex justify-between gap-3">
+                            <span className="font-medium">{product.nama}</span>
+                            {product.default_harga_jual_sgd && (
+                              <span className="tabular-nums text-gray-600">{formatSgd(product.default_harga_jual_sgd)}</span>
+                            )}
+                          </span>
+                          <span className="text-sm text-gray-500">{product.sku}</span>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -306,8 +299,8 @@ export default function NewTransactionPage() {
               </div>
 
               <div className="mt-6">
-                <label htmlFor="qty" className="block text-sm font-medium text-gray-700 mb-2">
-                  Kuantitas *
+                <label htmlFor="qty" className="field-label">
+                  {t('Kuantitas')} *
                 </label>
                 <input
                   type="number"
@@ -323,13 +316,13 @@ export default function NewTransactionPage() {
             </div>
 
             {/* Pricing */}
-            <div className="border-b border-gray-100 pb-8">
-              <h3 className="text-xl font-semibold text-gray-900 mb-6">Harga & Biaya</h3>
+            <div className="form-section">
+              <h2 className="section-title mb-5">{t('Harga & Biaya')}</h2>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label htmlFor="harga_jual_sgd" className="block text-sm font-medium text-gray-700 mb-2">
-                    Harga Jual (SGD) *
+                  <label htmlFor="harga_jual_sgd" className="field-label">
+                    {t('Harga Jual (SGD)')} *
                   </label>
                   <input
                     type="number"
@@ -342,31 +335,28 @@ export default function NewTransactionPage() {
                     placeholder="7.90"
                     required
                   />
-                  <p className="text-xs text-gray-500 mt-1">Otomatis terisi dari produk</p>
+                  <p className="field-help">{t('Otomatis terisi dari produk')}</p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Harga Total (SGD)
-                  </label>
-                  <div className="input-field bg-gray-50 text-gray-600 font-medium">
-                    ${calculateTotalPrice()}
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1">Kuantitas × Harga Jual</p>
+                  <span className="field-label">{t('Harga Total (SGD)')}</span>
+                  <output htmlFor="qty harga_jual_sgd" className="input-field input-readonly font-semibold tabular-nums">
+                    {formatSgd(calculateTotalPrice())}
+                  </output>
+                  <p className="field-help">{t('Kuantitas × Harga Jual')}</p>
                 </div>
               </div>
 
             </div>
 
-
             {/* Customer Information */}
-            <div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-6">Informasi Pelanggan</h3>
+            <div className="form-section">
+              <h2 className="section-title mb-5">{t('Informasi Pelanggan')}</h2>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label htmlFor="pelanggan" className="block text-sm font-medium text-gray-700 mb-2">
-                    Pelanggan
+                  <label htmlFor="pelanggan" className="field-label">
+                    {t('Pelanggan')}
                   </label>
                   <input
                     type="text"
@@ -375,13 +365,13 @@ export default function NewTransactionPage() {
                     value={formData.pelanggan}
                     onChange={handleInputChange}
                     className="input-field"
-                    placeholder="Customer name"
+                    placeholder={t('Nama pelanggan (opsional)')}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="metode_bayar" className="block text-sm font-medium text-gray-700 mb-2">
-                    Metode Pembayaran
+                  <label htmlFor="metode_bayar" className="field-label">
+                    {t('Metode Pembayaran')}
                   </label>
                   <select
                     id="metode_bayar"
@@ -390,8 +380,8 @@ export default function NewTransactionPage() {
                     onChange={handleInputChange}
                     className="input-field"
                   >
-                    <option value="Tunai">Tunai</option>
-                    <option value="Kartu">Kartu</option>
+                    <option value="Tunai">{t('Tunai')}</option>
+                    <option value="Kartu">{t('Kartu')}</option>
                     <option value="Transfer">Transfer</option>
                     <option value="E-Wallet">E-Wallet</option>
                   </select>
@@ -399,8 +389,8 @@ export default function NewTransactionPage() {
               </div>
 
               <div className="mt-6">
-                <label htmlFor="catatan" className="block text-sm font-medium text-gray-700 mb-2">
-                  Catatan
+                <label htmlFor="catatan" className="field-label">
+                  {t('Catatan')}
                 </label>
                 <input
                   type="text"
@@ -409,29 +399,29 @@ export default function NewTransactionPage() {
                   value={formData.catatan}
                   onChange={handleInputChange}
                   className="input-field"
-                  placeholder="Catatan tambahan..."
+                  placeholder={t('Catatan tambahan (opsional)')}
                 />
               </div>
             </div>
 
             {/* Actions */}
-            <div className="flex flex-col sm:flex-row gap-3 pt-6">
+            <div className="mt-8 flex flex-wrap gap-2">
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-primary flex items-center justify-center"
+                className="btn-primary"
               >
                 {loading ? (
                   <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Menyimpan...
+                    <span className="spinner" />
+                    {t('Menyimpan...')}
                   </>
                 ) : (
-                  'Simpan Transaksi'
+                  t('Simpan Transaksi')
                 )}
               </button>
-              <Link href="/transactions" className="btn-secondary flex items-center justify-center">
-                Batal
+              <Link href="/transactions" className="btn-secondary">
+                {t('Batal')}
               </Link>
             </div>
           </form>
