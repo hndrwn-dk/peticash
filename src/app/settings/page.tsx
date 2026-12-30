@@ -2,9 +2,13 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Navigation from '@/components/Navigation';
+import { useLanguage } from '@/components/Language';
+import { PageHeader } from '@/components/ui';
 import { requestPasswordHash } from '@/lib/change-password';
 
 export default function SettingsPage() {
+  const { t, tm } = useLanguage();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -43,109 +47,82 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md mx-auto">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Ubah Password</h2>
-            <p className="mt-2 text-sm text-gray-600">
-              Password disimpan di pengaturan server, jadi formulir ini hanya membuat hash untuk password baru.
-              Password berubah setelah hash itu dipasang dan aplikasi di-deploy ulang.
-            </p>
+    <>
+      <Navigation />
+
+      <main className="page page-narrow">
+        <PageHeader
+          title={t('Ubah Password')}
+          subtitle={t('Password disimpan di pengaturan server, jadi formulir ini hanya membuat hash untuk password baru. Password berubah setelah hash itu dipasang dan aplikasi di-deploy ulang.')}
+        />
+
+        <form onSubmit={handleSubmit} className="card space-y-5">
+          <div>
+            <label htmlFor="currentPassword" className="field-label">{t('Password Lama')}</label>
+            <input
+              id="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="input-field"
+            />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label htmlFor="currentPassword" className="block text-sm font-medium text-gray-700">
-                Password Lama
-              </label>
-              <input
-                id="currentPassword"
-                type="password"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Masukkan password lama"
-              />
+          <div>
+            <label htmlFor="newPassword" className="field-label">{t('Password Baru')}</label>
+            <input
+              id="newPassword"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="input-field"
+            />
+            <p className="field-help">{t('Minimal 8 karakter')}</p>
+          </div>
+
+          <div>
+            <label htmlFor="confirmPassword" className="field-label">{t('Konfirmasi Password Baru')}</label>
+            <input
+              id="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="input-field"
+            />
+          </div>
+
+          {error && <p role="alert" className="form-error">{tm(error)}</p>}
+
+          {newHash && (
+            <div role="status" className="space-y-3 rounded-xl bg-yellow-50 px-4 py-4 text-sm text-yellow-900">
+              <p className="font-semibold">{t('Password belum berubah. Selesaikan langkah berikut:')}</p>
+              <ol className="list-inside list-decimal space-y-1">
+                <li>{t('Salin hash di bawah ini.')}</li>
+                <li>
+                  {t('Di Vercel, buka Settings, lalu Environment Variables, dan ganti nilai AUTH_PASSWORD_HASH dengan hash tersebut.')}
+                </li>
+                <li>{t('Deploy ulang aplikasi.')}</li>
+                <li>{t('Login dengan password baru. Sebelum itu, password lama masih berlaku.')}</li>
+              </ol>
+              <code className="block select-all break-all rounded-lg bg-white px-3 py-2">{newHash}</code>
             </div>
+          )}
 
-            <div>
-              <label htmlFor="newPassword" className="block text-sm font-medium text-gray-700">
-                Password Baru
-              </label>
-              <input
-                id="newPassword"
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Masukkan password baru (min 8 karakter)"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
-                Konfirmasi Password Baru
-              </label>
-              <input
-                id="confirmPassword"
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Konfirmasi password baru"
-              />
-            </div>
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-md">
-                {error}
-              </div>
-            )}
-
-            {newHash && (
-              <div role="status" className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-md text-sm space-y-3">
-                <p className="font-medium">
-                  Password belum berubah. Selesaikan langkah berikut:
-                </p>
-                <ol className="list-decimal list-inside space-y-1">
-                  <li>Salin hash di bawah ini.</li>
-                  <li>
-                    Di Vercel, buka Settings, lalu Environment Variables, dan ganti nilai{' '}
-                    <code>AUTH_PASSWORD_HASH</code> dengan hash tersebut.
-                  </li>
-                  <li>Deploy ulang aplikasi.</li>
-                  <li>Login dengan password baru. Sebelum itu, password lama masih berlaku.</li>
-                </ol>
-                <code className="block select-all break-all bg-white border border-yellow-200 rounded px-2 py-2">
-                  {newHash}
-                </code>
-              </div>
-            )}
-
-            <div className="flex space-x-3">
-              <button
-                type="button"
-                onClick={() => router.back()}
-                className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-500"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-              >
-                {isLoading ? 'Memproses...' : 'Buat Hash Password'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <button type="button" onClick={() => router.back()} className="btn-secondary">{t('Batal')}</button>
+            <button type="submit" disabled={isLoading} className="btn-primary">
+              {isLoading ? t('Memproses...') : t('Buat Hash Password')}
+            </button>
+          </div>
+        </form>
+      </main>
+    </>
   );
 }

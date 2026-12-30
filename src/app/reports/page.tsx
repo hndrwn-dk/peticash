@@ -1,8 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import Navigation from '@/components/Navigation';
-import { CashIcon, ProductIcon, TransactionIcon, ReportIcon, InventoryIcon } from '@/components/Icons';
+import { Empty, Loading, PageHeader, Stats } from '@/components/ui';
+import { saleCostIdr } from '@/lib/dashboard-summary';
+import { useLanguage } from '@/components/Language';
+import { formatIdr, formatSgd } from '@/lib/format';
 
 interface BusinessReport {
   totalRevenue: number;
@@ -14,6 +18,7 @@ interface BusinessReport {
 }
 
 export default function ReportsPage() {
+  const { t, units, formatDate } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState<BusinessReport | null>(null);
 
@@ -45,42 +50,9 @@ export default function ReportsPage() {
         // Calculate totals
         const totalRevenue = transactions.reduce((sum: number, t: any) => sum + (Number(t.pendapatan_sgd) || 0), 0);
         
-        // Calculate total capital - try different field names and fallback to calculation
-        const totalCapital = transactions.reduce((sum: number, t: any) => {
-          let modalTotal = Number(t.modal_total_IDR) || Number(t.modal_total_idr) || 0;
-          
-          // If modal_total is not available, calculate from modal_satuan * qty
-          if (modalTotal === 0) {
-            const modalSatuan = Number(t.modal_satuan_IDR) || Number(t.modal_satuan_idr) || 0;
-            const qty = Number(t.qty) || 0;
-            modalTotal = modalSatuan * qty;
-          }
-          
-          // If still 0, try to get from product's default modal value
-          if (modalTotal === 0) {
-            const product = products.find((p: any) => p.sku === t.sku);
-            if (product && product.default_modal_satuan_idr) {
-              const qty = Number(t.qty) || 0;
-              modalTotal = Number(product.default_modal_satuan_idr) * qty;
-            }
-          }
-          
-          return sum + modalTotal;
-        }, 0);
-        
-        const totalTransactions = transactions.length;
+        const totalCapital = transactions.reduce((sum: number, t: any) => sum + saleCostIdr(t, products), 0);
 
-        // Debug: Log transaction data structure
-        console.log('Sample transaction data:', transactions[0]);
-        console.log('All transaction fields:', Object.keys(transactions[0] || {}));
-        console.log('Modal fields check:', {
-          modal_total_IDR: transactions[0]?.modal_total_IDR,
-          modal_total_idr: transactions[0]?.modal_total_idr,
-          modal_satuan_IDR: transactions[0]?.modal_satuan_IDR,
-          modal_satuan_idr: transactions[0]?.modal_satuan_idr,
-          qty: transactions[0]?.qty
-        });
-        console.log('Total capital calculated:', totalCapital);
+        const totalTransactions = transactions.length;
 
         setReport({
           totalRevenue,
@@ -95,15 +67,6 @@ export default function ReportsPage() {
       console.error('Error loading business report:', error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const formatCurrency = (amount: number, currency: 'IDR' | 'SGD') => {
-    const numAmount = Number(amount) || 0;
-    if (currency === 'IDR') {
-      return `Rp ${numAmount.toLocaleString('id-ID')}`;
-    } else {
-      return `$${numAmount.toFixed(2)}`;
     }
   };
 
@@ -127,256 +90,132 @@ export default function ReportsPage() {
       .reduce((sum, item) => sum + (Number(item.current_stock) || 0) * (Number(item.default_modal_satuan_idr) || 0), 0);
   };
 
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <Navigation />
-      
-      <main className="max-w-7xl mx-auto px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-3">Laporan Bisnis</h1>
-          <p className="text-lg text-gray-600">Ringkasan lengkap transaksi, pendapatan, dan stok produk</p>
+  const stockBadge = (stock: number) => (stock > 10 ? 'badge-good' : stock > 0 ? 'badge-warning' : 'badge-bad');
+
+  const summary = report && {
+    finance: [
+      [t('Total Pendapatan (SGD)'), formatSgd(report.totalRevenue)],
+      [t('Total Modal Dikeluarkan (IDR)'), formatIdr(report.totalCapital)],
+      [t('Total Transaksi'), report.totalTransactions],
+      [t('Rata-rata per Transaksi'), formatSgd(report.totalTransactions > 0 ? report.totalRevenue / report.totalTransactions : 0)],
+    ],
+    stock: [
+      [t('Total Produk'), report.products.length],
+      [t('Total Stok Tersisa'), units(report.products.reduce((sum, product) => sum + getProductStock(product.sku), 0))],
+      [t('Total Modal di Stok (IDR)'), formatIdr(report.products.reduce((sum, product) => sum + getProductCapital(product.sku), 0))],
+      [t('Produk dengan Stok Rendah'), report.products.filter((product) => getProductStock(product.sku) <= 5).length],
+    ],
+  };
+
+  const summaryList = (rows: (string | number)[][]) => (
+    <dl className="divide-y divide-gray-100">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-4 py-3">
+          <dt className="text-gray-600">{label}</dt>
+          <dd className="shrink-0 font-semibold tabular-nums">{value}</dd>
         </div>
+      ))}
+    </dl>
+  );
+
+  return (
+    <>
+      <Navigation />
+
+      <main className="page">
+        <PageHeader title={t('Laporan Bisnis')} subtitle={t('Ringkasan lengkap transaksi, pendapatan, dan stok produk')}>
+          <Link href="/invoice" className="btn-secondary">{t('Laporan Bulanan')}</Link>
+        </PageHeader>
 
         {loading ? (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-            <p className="text-gray-600">Memuat data laporan...</p>
-          </div>
-        ) : report ? (
-          <div className="space-y-8">
-            {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="stats-card">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500 mb-1">Total Pendapatan (SGD)</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {formatCurrency(report.totalRevenue, 'SGD')}
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 bg-green-50 rounded-xl flex items-center justify-center">
-                    <CashIcon className="w-6 h-6 text-green-600" />
-                  </div>
-                </div>
-              </div>
+          <div className="card"><Loading label={t('Memuat data laporan...')} /></div>
+        ) : report && summary ? (
+          <div className="space-y-4">
+            <Stats
+              items={[
+                { label: t('Total Pendapatan (SGD)'), value: formatSgd(report.totalRevenue) },
+                { label: t('Total Modal (IDR)'), value: formatIdr(report.totalCapital) },
+                { label: t('Total Transaksi'), value: report.totalTransactions },
+              ]}
+            />
 
-              <div className="stats-card">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500 mb-1">Total Transaksi</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {report.totalTransactions}
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center">
-                    <TransactionIcon className="w-6 h-6 text-blue-600" />
-                  </div>
-                </div>
-              </div>
-
-              <div className="stats-card">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500 mb-1">Total Modal (IDR)</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {formatCurrency(report.totalCapital, 'IDR')}
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 bg-orange-50 rounded-xl flex items-center justify-center">
-                    <ReportIcon className="w-6 h-6 text-orange-600" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Recent Transactions */}
-            <div className="card">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-xl font-semibold text-gray-900">Transaksi Terbaru</h3>
-                <span className="text-sm text-gray-500">Total: {report.totalTransactions} transaksi</span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tanggal</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Produk</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Qty</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pendapatan (SGD)</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Modal (IDR)</th>
+            <section className="card">
+              <h2 className="section-title mb-5">{t('Transaksi Terbaru')}</h2>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('Produk|satu')}</th>
+                    <th className="hidden sm:table-cell">{t('Tanggal')}</th>
+                    <th className="num">{t('Jumlah')}</th>
+                    <th className="num">{t('Pendapatan (SGD)')}</th>
+                    <th className="num hidden sm:table-cell">{t('Modal (IDR)')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.transactions.slice(0, 10).map((transaction, index) => (
+                    <tr key={transaction.id ?? index}>
+                      <td>
+                        <div className="font-medium">{getProductName(transaction.sku)}</div>
+                        <div className="text-gray-500 sm:hidden">{formatDate(transaction.tanggal)}</div>
+                      </td>
+                      <td className="hidden whitespace-nowrap text-gray-600 sm:table-cell">{formatDate(transaction.tanggal)}</td>
+                      <td className="num">{transaction.qty || 0}</td>
+                      <td className="num">{formatSgd(transaction.pendapatan_sgd)}</td>
+                      <td className="num hidden sm:table-cell">{formatIdr(saleCostIdr(transaction, report.products))}</td>
                     </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {report.transactions.slice(0, 10).map((transaction, index) => (
-                      <tr key={index}>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {new Date(transaction.tanggal).toLocaleDateString('id-ID')}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {getProductName(transaction.sku)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {transaction.qty || 0}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {formatCurrency(Number(transaction.pendapatan_sgd) || 0, 'SGD')}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {(() => {
-                            let modalTotal = Number(transaction.modal_total_IDR) || Number(transaction.modal_total_idr) || 0;
-                            
-                            // If modal_total is not available, calculate from modal_satuan * qty
-                            if (modalTotal === 0) {
-                              const modalSatuan = Number(transaction.modal_satuan_IDR) || Number(transaction.modal_satuan_idr) || 0;
-                              const qty = Number(transaction.qty) || 0;
-                              modalTotal = modalSatuan * qty;
-                            }
-                            
-                            // If still 0, try to get from product's default modal value
-                            if (modalTotal === 0) {
-                              const product = report.products.find((p: any) => p.sku === transaction.sku);
-                              if (product && product.default_modal_satuan_idr) {
-                                const qty = Number(transaction.qty) || 0;
-                                modalTotal = Number(product.default_modal_satuan_idr) * qty;
-                              }
-                            }
-                            
-                            return formatCurrency(modalTotal, 'IDR');
-                          })()}
-                        </td>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+
+            <section className="card">
+              <h2 className="section-title mb-5">{t('Stok Produk & Modal')}</h2>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('Produk|satu')}</th>
+                    <th className="hidden md:table-cell">{t('Kategori')}</th>
+                    <th>{t('Stok Tersisa')}</th>
+                    <th className="num hidden sm:table-cell">{t('Modal per Unit (IDR)')}</th>
+                    <th className="num">{t('Total Modal (IDR)')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.products.map((product) => {
+                    const stock = getProductStock(product.sku);
+                    return (
+                      <tr key={product.sku}>
+                        <td className="font-medium">{product.nama}</td>
+                        <td className="hidden text-gray-600 md:table-cell">{product.kategori || '-'}</td>
+                        <td><span className={`badge whitespace-nowrap ${stockBadge(stock)}`}>{units(stock)}</span></td>
+                        <td className="num hidden sm:table-cell">{formatIdr(product.default_modal_satuan_idr)}</td>
+                        <td className="num font-medium">{formatIdr(getProductCapital(product.sku))}</td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
 
-            {/* Product Stock Overview */}
-            <div className="card">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-xl font-semibold text-gray-900">Stok Produk & Modal</h3>
-                <InventoryIcon className="w-6 h-6 text-gray-400" />
-              </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Produk</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kategori</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stok Tersisa</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Modal per Unit (IDR)</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Modal (IDR)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {report.products.map((product, index) => {
-                      const stock = getProductStock(product.sku);
-                      const capital = getProductCapital(product.sku);
-                      const modalPerUnit = Number(product.default_modal_satuan_idr) || 0;
-                      
-                      return (
-                        <tr key={index}>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                            {product.nama}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {product.kategori || 'N/A'}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                              stock > 10 ? 'bg-green-100 text-green-800' : 
-                              stock > 0 ? 'bg-yellow-100 text-yellow-800' : 
-                              'bg-red-100 text-red-800'
-                            }`}>
-                              {stock} unit
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {formatCurrency(modalPerUnit, 'IDR')}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
-                            {formatCurrency(capital, 'IDR')}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Business Summary */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <div className="card">
-                <h3 className="text-xl font-semibold text-gray-900 mb-6">Ringkasan Keuangan</h3>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center py-3 border-b border-gray-100">
-                    <span className="font-medium text-gray-700">Total Pendapatan (SGD)</span>
-                    <span className="font-semibold text-green-600">
-                      {formatCurrency(report.totalRevenue, 'SGD')}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-3 border-b border-gray-100">
-                    <span className="font-medium text-gray-700">Total Modal Dikeluarkan (IDR)</span>
-                    <span className="font-semibold text-orange-600">
-                      {formatCurrency(report.totalCapital, 'IDR')}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-3 border-b border-gray-100">
-                    <span className="font-medium text-gray-700">Total Transaksi</span>
-                    <span className="font-semibold text-blue-600">{report.totalTransactions}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-3">
-                    <span className="font-medium text-gray-700">Rata-rata per Transaksi</span>
-                    <span className="font-semibold text-gray-900">
-                      {formatCurrency(report.totalTransactions > 0 ? report.totalRevenue / report.totalTransactions : 0, 'SGD')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="card">
-                <h3 className="text-xl font-semibold text-gray-900 mb-6">Ringkasan Stok</h3>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center py-3 border-b border-gray-100">
-                    <span className="font-medium text-gray-700">Total Produk</span>
-                    <span className="font-semibold text-gray-900">{report.products.length}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-3 border-b border-gray-100">
-                    <span className="font-medium text-gray-700">Total Stok Tersisa</span>
-                    <span className="font-semibold text-gray-900">
-                      {report.products.reduce((sum, product) => sum + getProductStock(product.sku), 0)} unit
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-3 border-b border-gray-100">
-                    <span className="font-medium text-gray-700">Total Modal di Stok (IDR)</span>
-                    <span className="font-semibold text-gray-900">
-                      {formatCurrency(report.products.reduce((sum, product) => sum + getProductCapital(product.sku), 0), 'IDR')}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-3">
-                    <span className="font-medium text-gray-700">Produk dengan Stok Rendah</span>
-                    <span className="font-semibold text-red-600">
-                      {report.products.filter(product => getProductStock(product.sku) <= 5).length}
-                    </span>
-                  </div>
-                </div>
-              </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section className="card">
+                <h2 className="section-title mb-3">{t('Ringkasan Keuangan')}</h2>
+                {summaryList(summary.finance)}
+              </section>
+              <section className="card">
+                <h2 className="section-title mb-3">{t('Ringkasan Stok')}</h2>
+                {summaryList(summary.stock)}
+              </section>
             </div>
           </div>
         ) : (
-          <div className="text-center py-12">
-            <div className="text-gray-500 mb-4">
-              <div className="w-16 h-16 bg-gray-200 rounded-full mx-auto mb-4 flex items-center justify-center">
-                <ReportIcon className="w-8 h-8 text-gray-400" />
-              </div>
-            </div>
-            <h3 className="text-lg font-medium text-gray-900 mb-2">Tidak Ada Data</h3>
-            <p className="text-gray-600">Tidak ada data bisnis yang tersedia</p>
+          <div className="card">
+            <Empty title={t('Laporan tidak dapat dimuat')}>
+              <button type="button" onClick={loadBusinessReport} className="btn-secondary mt-3">{t('Coba lagi')}</button>
+            </Empty>
           </div>
         )}
       </main>
-    </div>
+    </>
   );
 }

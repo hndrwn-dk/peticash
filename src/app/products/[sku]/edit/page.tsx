@@ -5,9 +5,13 @@ import { useRouter, useParams } from 'next/navigation';
 import Navigation from '@/components/Navigation';
 import Alert from '@/components/Alert';
 import Link from 'next/link';
+import { useLanguage } from '@/components/Language';
+import { Empty, Loading, PageHeader } from '@/components/ui';
+import { ArrowLeftIcon } from '@/components/Icons';
 import { ProductFormData, Product } from '@/types';
 
 export default function EditProductPage() {
+  const { t, tm } = useLanguage();
   const router = useRouter();
   const params = useParams();
   const sku = params.sku as string;
@@ -15,6 +19,7 @@ export default function EditProductPage() {
   const [loading, setLoading] = useState(false);
   const [loadingProduct, setLoadingProduct] = useState(true);
   const [product, setProduct] = useState<Product | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [alert, setAlert] = useState<{
     isOpen: boolean;
     title: string;
@@ -58,16 +63,16 @@ export default function EditProductPage() {
         } else {
           setAlert({
             isOpen: true,
-            title: 'Produk Tidak Ditemukan',
-            message: 'Produk dengan SKU tersebut tidak ditemukan.',
+            title: t('Produk tidak ditemukan'),
+            message: t('Tidak ada produk dengan SKU "{sku}".', { sku }),
             type: 'error'
           });
         }
       } else {
         setAlert({
           isOpen: true,
-          title: 'Produk Tidak Ditemukan',
-          message: 'Produk dengan SKU tersebut tidak ditemukan.',
+          title: t('Produk tidak ditemukan'),
+          message: t('Tidak ada produk dengan SKU "{sku}".', { sku }),
           type: 'error'
         });
       }
@@ -75,8 +80,8 @@ export default function EditProductPage() {
       console.error('Error loading product:', error);
       setAlert({
         isOpen: true,
-        title: 'Error',
-        message: 'Gagal memuat data produk.',
+        title: t('Gagal'),
+        message: t('Gagal memuat data produk.'),
         type: 'error'
       });
     } finally {
@@ -91,8 +96,8 @@ export default function EditProductPage() {
     if (!formData.sku || !formData.nama) {
       setAlert({
         isOpen: true,
-        title: 'Data Tidak Lengkap',
-        message: 'SKU dan Nama Produk wajib diisi.',
+        title: t('Data Tidak Lengkap'),
+        message: t('SKU dan Nama Produk wajib diisi.'),
         type: 'warning'
       });
       return;
@@ -122,8 +127,8 @@ export default function EditProductPage() {
       if (result.success) {
         setAlert({
           isOpen: true,
-          title: 'Berhasil',
-          message: 'Produk berhasil diperbarui!',
+          title: t('Berhasil'),
+          message: t('Produk disimpan'),
           type: 'success'
         });
         setTimeout(() => {
@@ -132,8 +137,8 @@ export default function EditProductPage() {
       } else {
         setAlert({
           isOpen: true,
-          title: 'Gagal Menyimpan',
-          message: result.error || 'Gagal menyimpan produk.',
+          title: t('Gagal Menyimpan'),
+          message: tm(result.error || 'Gagal menyimpan produk.'),
           type: 'error'
         });
       }
@@ -141,8 +146,8 @@ export default function EditProductPage() {
       console.error('Error saving product:', error);
       setAlert({
         isOpen: true,
-        title: 'Error',
-        message: 'Gagal menyimpan produk.',
+        title: t('Gagal'),
+        message: t('Gagal menyimpan produk.'),
         type: 'error'
       });
     } finally {
@@ -164,8 +169,8 @@ export default function EditProductPage() {
       if (result.success) {
         setAlert({
           isOpen: true,
-          title: 'Berhasil',
-          message: 'Produk berhasil dihapus!',
+          title: t('Berhasil'),
+          message: t('Produk dihapus'),
           type: 'success'
         });
         setTimeout(() => {
@@ -174,8 +179,8 @@ export default function EditProductPage() {
       } else {
         setAlert({
           isOpen: true,
-          title: 'Gagal Menghapus',
-          message: result.error || 'Gagal menghapus produk.',
+          title: t('Gagal Menghapus'),
+          message: tm(result.error || 'Gagal menghapus produk.'),
           type: 'error'
         });
       }
@@ -183,8 +188,8 @@ export default function EditProductPage() {
       console.error('Error deleting product:', error);
       setAlert({
         isOpen: true,
-        title: 'Error',
-        message: 'Gagal menghapus produk.',
+        title: t('Gagal'),
+        message: t('Gagal menghapus produk.'),
         type: 'error'
       });
     } finally {
@@ -199,31 +204,27 @@ export default function EditProductPage() {
 
   if (loadingProduct) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div>
         <Navigation />
-        <div className="flex items-center justify-center min-h-[50vh]">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-            <p className="text-gray-600">Memuat data produk...</p>
-          </div>
-        </div>
+        <main className="page page-narrow">
+          <div className="card"><Loading label={t('Memuat data produk...')} /></div>
+        </main>
       </div>
     );
   }
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div>
         <Navigation />
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">Produk Tidak Ditemukan</h1>
-            <p className="text-gray-600 mb-6">Produk dengan SKU "{sku}" tidak ditemukan.</p>
-            <Link href="/products" className="btn-primary">
-              Kembali ke Produk
-            </Link>
+        <main className="page page-narrow">
+          <div className="card">
+            <Empty title={t('Produk tidak ditemukan')}>
+              <p>{t('Tidak ada produk dengan SKU "{sku}".', { sku })}</p>
+              <Link href="/products" className="btn-secondary mt-4">{t('Kembali ke Produk')}</Link>
+            </Empty>
           </div>
-        </div>
+        </main>
         <Alert
           isOpen={alert.isOpen}
           onClose={() => setAlert(prev => ({ ...prev, isOpen: false }))}
@@ -236,32 +237,25 @@ export default function EditProductPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div>
       <Navigation />
-      
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <Link 
-            href="/products" 
-            className="inline-flex items-center text-blue-600 hover:text-blue-700 mb-4"
-          >
-            ← Kembali ke Produk
-          </Link>
-          <h1 className="text-2xl font-bold text-gray-900">Edit Produk</h1>
-          <p className="text-gray-600 mt-2">Edit informasi produk {product.nama}</p>
-        </div>
 
-        {/* Form */}
+      <main className="page page-narrow">
+        <Link href="/products" className="back-link">
+          <ArrowLeftIcon className="h-4 w-4" />
+          {t('Produk')}
+        </Link>
+        <PageHeader title={t('Edit Produk')} subtitle={product.nama} />
+
         <div className="card">
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit}>
             {/* Required Fields */}
-            <div className="border-b border-gray-200 pb-6">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">Informasi Dasar</h3>
+            <div className="form-section">
+              <h2 className="section-title mb-5">{t('Informasi Dasar')}</h2>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label htmlFor="sku" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="sku" className="field-label">
                     SKU *
                   </label>
                   <input
@@ -270,17 +264,17 @@ export default function EditProductPage() {
                     name="sku"
                     value={formData.sku}
                     onChange={handleInputChange}
-                    className="input-field bg-gray-50"
-                    placeholder="e.g., KOPI-ARABICA-250G"
+                    className="input-field"
+                    placeholder={t('mis. KOPI-ARABICA-250G')}
                     disabled
                     required
                   />
-                  <p className="text-xs text-gray-500 mt-1">SKU tidak dapat diubah</p>
+                  <p className="field-help">{t('SKU tidak dapat diubah')}</p>
                 </div>
 
                 <div>
-                  <label htmlFor="nama" className="block text-sm font-medium text-gray-700 mb-2">
-                    Nama Produk *
+                  <label htmlFor="nama" className="field-label">
+                    {t('Nama Produk')} *
                   </label>
                   <input
                     type="text"
@@ -289,7 +283,7 @@ export default function EditProductPage() {
                     value={formData.nama}
                     onChange={handleInputChange}
                     className="input-field"
-                    placeholder="e.g., Kopi Arabica 250g"
+                    placeholder={t('mis. Kopi Arabica 250g')}
                     required
                   />
                 </div>
@@ -297,13 +291,13 @@ export default function EditProductPage() {
             </div>
 
             {/* Optional Fields */}
-            <div className="border-b border-gray-200 pb-6">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">Informasi Harga</h3>
+            <div className="form-section">
+              <h2 className="section-title mb-5">{t('Informasi Harga')}</h2>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label htmlFor="default_modal_satuan_idr" className="block text-sm font-medium text-gray-700 mb-2">
-                    Modal Satuan Default (IDR)
+                  <label htmlFor="default_modal_satuan_idr" className="field-label">
+                    {t('Modal Satuan Default (IDR)')}
                   </label>
                   <input
                     type="number"
@@ -318,8 +312,8 @@ export default function EditProductPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="default_harga_jual_sgd" className="block text-sm font-medium text-gray-700 mb-2">
-                    Harga Jual Default (SGD)
+                  <label htmlFor="default_harga_jual_sgd" className="field-label">
+                    {t('Harga Jual Default (SGD)')}
                   </label>
                   <input
                     type="number"
@@ -337,13 +331,13 @@ export default function EditProductPage() {
             </div>
 
             {/* Additional Information */}
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-4">Informasi Tambahan</h3>
+            <div className="form-section">
+              <h2 className="section-title mb-5">{t('Informasi Tambahan')}</h2>
               
-              <div className="grid grid-cols-1 gap-6">
+              <div className="grid grid-cols-1 gap-5">
                 <div>
-                  <label htmlFor="kategori" className="block text-sm font-medium text-gray-700 mb-2">
-                    Kategori
+                  <label htmlFor="kategori" className="field-label">
+                    {t('Kategori')}
                   </label>
                   <input
                     type="text"
@@ -352,46 +346,37 @@ export default function EditProductPage() {
                     value={formData.kategori}
                     onChange={handleInputChange}
                     className="input-field"
-                    placeholder="e.g., Kopi, Teh, Makanan"
+                    placeholder={t('mis. Kopi, Teh, Makanan')}
                   />
                 </div>
               </div>
             </div>
 
             {/* Actions */}
-            <div className="flex flex-col sm:flex-row gap-3 pt-6">
+            <div className="mt-8 flex flex-wrap gap-2">
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-primary flex items-center justify-center"
+                className="btn-primary"
               >
                 {loading ? (
                   <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Menyimpan...
+                    <span className="spinner" />
+                    {t('Menyimpan...')}
                   </>
                 ) : (
-                  'Simpan Perubahan'
+                  t('Simpan Perubahan')
                 )}
               </button>
+              <Link href="/products" className="btn-secondary">{t('Batal')}</Link>
               <button
                 type="button"
-                onClick={() => {
-                  setAlert({
-                    isOpen: true,
-                    title: 'Konfirmasi Hapus',
-                    message: `Apakah Anda yakin ingin menghapus produk "${product.nama}"? Tindakan ini tidak dapat dibatalkan.`,
-                    type: 'warning'
-                  });
-                }}
+                onClick={() => setConfirmingDelete(true)}
                 disabled={loading}
-                className="bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-6 rounded-xl transition-colors flex items-center justify-center"
+                className="btn-secondary text-red-700 sm:ml-auto"
               >
-                Hapus Produk
+                {t('Hapus Produk')}
               </button>
-              <Link href="/products" className="btn-secondary flex items-center justify-center">
-                Batal
-              </Link>
             </div>
           </form>
         </div>
@@ -403,9 +388,17 @@ export default function EditProductPage() {
         title={alert.title}
         message={alert.message}
         type={alert.type}
-        confirmText={alert.type === 'warning' ? 'Ya, Hapus' : 'OK'}
-        cancelText={alert.type === 'warning' ? 'Batal' : undefined}
-        onConfirm={alert.type === 'warning' ? handleDelete : undefined}
+      />
+
+      <Alert
+        isOpen={confirmingDelete}
+        onClose={() => setConfirmingDelete(false)}
+        title={t('Hapus produk ini?')}
+        message={t('"{name}" akan dihapus dan tidak bisa dikembalikan.', { name: product.nama })}
+        type="warning"
+        confirmText={t('Hapus Produk')}
+        cancelText={t('Batal')}
+        onConfirm={handleDelete}
       />
     </div>
   );

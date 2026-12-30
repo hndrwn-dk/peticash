@@ -15,12 +15,13 @@ If you bring goods from Indonesia and sell them in Singapore, your costs are in 
 - **Stock by location.** See how much you have, where it is, and what it cost.
 - **Ready to print.** Make a customer invoice or a monthly report, then print it or save it as a PDF.
 - **Yours to run.** One private login, on your own database.
-
-The interface is in Indonesian.
+- **English or Indonesian.** Switch the language on the login page or in the menu. The app remembers your choice.
 
 ## Take the tour
 
-The screenshots use made-up products, customers and sales.
+The screenshots use made-up products, customers and sales. Most show the Indonesian version; this is the dashboard in English:
+
+![Peticash dashboard in English](docs/screenshots/dashboard-en.png)
 
 ### Record sales
 
@@ -50,7 +51,7 @@ The screenshots use made-up products, customers and sales.
 <table>
   <tr>
     <td width="50%" valign="top"><img src="docs/screenshots/stock.png" alt="Stock counts by location"><br><b>Stock count</b><br>What you have at each location, and its value.</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/login.png" alt="Login page"><br><b>Private login</b><br>Nothing is visible without signing in.</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/login.png" alt="Login page with the language switch and a sample view of the app"><br><b>Private login</b><br>Your records stay hidden until you sign in.</td>
   </tr>
 </table>
 
@@ -206,8 +207,8 @@ Import is available through the API only. Send JSON with the CSV in `csvText`:
 ```
 src/
 ├── app/            Pages, and API routes under api/
-├── components/     Navigation, charts, modals and icons
-├── lib/            Database access, session checks, invoice printing
+├── components/     Navigation, charts, dialogs and icons
+├── lib/            Database access, session checks, invoice printing, English and Indonesian texts
 ├── types/          Shared TypeScript types
 └── proxy.ts        Checks the session before pages and API routes
 scripts/            Password hash generator
@@ -218,7 +219,7 @@ tests/              Automated tests
 
 ## Built with
 
-Next.js 16, React 19, TypeScript, Tailwind CSS, Chart.js and PostgreSQL (Neon or Vercel Postgres), hosted on Vercel.
+Next.js 16, React 19, TypeScript, Tailwind CSS and PostgreSQL (Neon or Vercel Postgres), hosted on Vercel.
 
 ## License
 
