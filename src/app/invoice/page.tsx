@@ -3,10 +3,18 @@
 import { useState, useEffect } from 'react';
 import Navigation from '@/components/Navigation';
 import Alert from '@/components/Alert';
-import { buildInvoiceHtml, formatDate, formatSgd, type InvoiceData, type InvoiceType } from '@/lib/invoice-print';
+import { Empty, PageHeader, Segmented, Stats } from '@/components/ui';
+import { useLanguage } from '@/components/Language';
+import { buildInvoiceHtml, formatSgd, type InvoiceData, type InvoiceType } from '@/lib/invoice-print';
 import { currentPeriod, reportYears } from '@/lib/report-years';
 
+const MONTH_NAMES = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+] as const;
+
 export default function InvoicePage() {
+  const { lang, t, tm, formatDate } = useLanguage();
   const [invoiceType, setInvoiceType] = useState<InvoiceType>('customer');
   const [customerName, setCustomerName] = useState('');
   const [period, setPeriod] = useState(() => currentPeriod());
@@ -70,8 +78,8 @@ export default function InvoicePage() {
     if (invoiceType === 'customer' && !customerName.trim()) {
       setAlert({
         isOpen: true,
-        title: 'Data Tidak Lengkap',
-        message: 'Nama pelanggan wajib diisi untuk invoice pelanggan.',
+        title: t('Data Tidak Lengkap'),
+        message: t('Nama pelanggan wajib diisi untuk invoice pelanggan.'),
         type: 'warning'
       });
       return;
@@ -80,8 +88,8 @@ export default function InvoicePage() {
     if (invoiceType === 'financial' && !period) {
       setAlert({
         isOpen: true,
-        title: 'Data Tidak Lengkap',
-        message: 'Periode wajib diisi untuk laporan keuangan.',
+        title: t('Data Tidak Lengkap'),
+        message: t('Periode wajib diisi untuk laporan keuangan.'),
         type: 'warning'
       });
       return;
@@ -108,15 +116,15 @@ export default function InvoicePage() {
         setInvoiceData(result.data);
         setAlert({
           isOpen: true,
-          title: 'Berhasil',
-          message: 'Invoice berhasil dibuat!',
+          title: t('Berhasil'),
+          message: invoiceType === 'customer' ? t('Invoice berhasil dibuat') : t('Laporan berhasil dibuat'),
           type: 'success'
         });
       } else {
         setAlert({
           isOpen: true,
-          title: 'Gagal',
-          message: result.error || 'Gagal membuat invoice.',
+          title: t('Gagal'),
+          message: tm(result.error || 'Gagal membuat invoice.'),
           type: 'error'
         });
       }
@@ -124,8 +132,8 @@ export default function InvoicePage() {
       console.error('Error generating invoice:', error);
       setAlert({
         isOpen: true,
-        title: 'Error',
-        message: 'Gagal membuat invoice.',
+        title: t('Gagal'),
+        message: t('Gagal membuat invoice.'),
         type: 'error'
       });
     } finally {
@@ -136,7 +144,7 @@ export default function InvoicePage() {
   const printInvoice = () => {
     if (!invoiceData) return;
 
-    const printContent = buildInvoiceHtml(invoiceType, invoiceData);
+    const printContent = buildInvoiceHtml(invoiceType, invoiceData, lang);
     
     // Open print dialog
     const printWindow = window.open('', '_blank');
@@ -149,284 +157,171 @@ export default function InvoicePage() {
     }
   };
 
+  const changeType = (type: InvoiceType) => {
+    setInvoiceType(type);
+    setInvoiceData(null); // A preview belongs to the type it was made with
+  };
+
+  const isCustomer = invoiceType === 'customer';
+  const [year, month] = period.split('-');
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <>
       <Navigation />
-      
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Invoice & Laporan</h1>
-          <p className="text-gray-600">Buat invoice pelanggan dan laporan keuangan</p>
-        </div>
 
-        {/* Form */}
-        <div className="card mb-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Generate Invoice</h3>
-          
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Tipe Invoice
-              </label>
-              <div className="flex space-x-4">
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    value="customer"
-                    checked={invoiceType === 'customer'}
-                    onChange={(e) => setInvoiceType(e.target.value as 'customer' | 'financial')}
-                    className="mr-2"
-                  />
-                  Invoice Pelanggan
-                </label>
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    value="financial"
-                    checked={invoiceType === 'financial'}
-                    onChange={(e) => setInvoiceType(e.target.value as 'customer' | 'financial')}
-                    className="mr-2"
-                  />
-                  Laporan Keuangan
-                </label>
-              </div>
-            </div>
+      <main className="page max-w-4xl">
+        <PageHeader title={t('Invoice & Laporan')} subtitle={t('Buat invoice pelanggan dan laporan keuangan bulanan')} />
 
-            {invoiceType === 'customer' && (
-              <div className="relative customer-dropdown">
-                <label htmlFor="customer" className="block text-sm font-medium text-gray-700 mb-2">
-                  Nama Pelanggan *
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    id="customer"
-                    value={searchTerm}
-                    onChange={(e) => {
-                      setSearchTerm(e.target.value);
-                      setShowDropdown(true);
-                    }}
-                    onFocus={() => setShowDropdown(true)}
-                    className="input-field w-full"
-                    placeholder="Cari atau pilih pelanggan..."
-                    required
-                  />
-                  <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-                    <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </div>
+        <div className="card mb-6 space-y-5">
+          <Segmented
+            label={t('Tipe dokumen')}
+            value={invoiceType}
+            onChange={changeType}
+            options={[
+              { value: 'customer', label: t('Invoice Pelanggan') },
+              { value: 'financial', label: t('Laporan Keuangan') },
+            ]}
+          />
+
+          {isCustomer ? (
+            <div className="customer-dropdown relative">
+              <label htmlFor="customer" className="field-label">{t('Nama Pelanggan')}</label>
+              <input
+                type="text"
+                id="customer"
+                autoComplete="off"
+                value={searchTerm}
+                onChange={(e) => {
+                  const typed = e.target.value;
+                  setSearchTerm(typed);
+                  setCustomerName(customers.find((name) => name.toLowerCase() === typed.trim().toLowerCase()) ?? '');
+                  setShowDropdown(true);
+                }}
+                onFocus={() => setShowDropdown(true)}
+                className="input-field"
+                placeholder={t('Cari atau pilih pelanggan')}
+                required
+              />
+              {showDropdown && (
+                <div className="suggestions">
+                  {filteredCustomers.length > 0 ? (
+                    filteredCustomers.map((customer) => (
+                      <button
+                        key={customer}
+                        type="button"
+                        className="suggestion"
+                        onClick={() => {
+                          setCustomerName(customer);
+                          setSearchTerm(customer);
+                          setShowDropdown(false);
+                        }}
+                      >
+                        {customer}
+                      </button>
+                    ))
+                  ) : (
+                    <p className="px-3 py-2.5 text-gray-500">
+                      {searchTerm ? t('Tidak ada pelanggan yang cocok') : t('Belum ada pelanggan')}
+                    </p>
+                  )}
                 </div>
-                
-                {showDropdown && (
-                  <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-auto">
-                    {filteredCustomers.length > 0 ? (
-                      filteredCustomers.map((customer) => (
-                        <div
-                          key={customer}
-                          className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
-                          onClick={() => {
-                            setCustomerName(customer);
-                            setSearchTerm(customer);
-                            setShowDropdown(false);
-                          }}
-                        >
-                          {customer}
-                        </div>
-                      ))
-                    ) : (
-                      <div className="px-4 py-2 text-gray-500">
-                        {searchTerm ? 'Tidak ada pelanggan yang cocok' : 'Tidak ada pelanggan tersedia'}
-                      </div>
-                    )}
-                  </div>
-                )}
-                
-                {customerName && (
-                  <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded-md">
-                    <span className="text-sm text-green-800">
-                      <strong>Dipilih:</strong> {customerName}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {invoiceType === 'financial' && (
-              <div>
-                <label htmlFor="period" className="block text-sm font-medium text-gray-700 mb-2">
-                  Periode (YYYY-MM) *
-                </label>
-                <div className="flex gap-2">
-                  <select
-                    id="year"
-                    value={period.split('-')[0]}
-                    onChange={(e) => {
-                      const month = period.split('-')[1] || '01';
-                      setPeriod(`${e.target.value}-${month}`);
-                    }}
-                    className="input-field flex-1"
-                    required
-                  >
-                    {reportYears().map((year) => (
-                      <option key={year} value={year}>{year}</option>
-                    ))}
-                  </select>
-                  <select
-                    id="month"
-                    value={period.split('-')[1] || '01'}
-                    onChange={(e) => {
-                      const year = period.split('-')[0] || '2025';
-                      setPeriod(`${year}-${e.target.value}`);
-                    }}
-                    className="input-field flex-1"
-                    required
-                  >
-                    <option value="01">January</option>
-                    <option value="02">February</option>
-                    <option value="03">March</option>
-                    <option value="04">April</option>
-                    <option value="05">May</option>
-                    <option value="06">June</option>
-                    <option value="07">July</option>
-                    <option value="08">August</option>
-                    <option value="09">September</option>
-                    <option value="10">October</option>
-                    <option value="11">November</option>
-                    <option value="12">December</option>
-                  </select>
-                </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  Selected period: {period}
-                </p>
-              </div>
-            )}
-
-            <button
-              onClick={generateInvoice}
-              disabled={loading}
-              className="btn-primary flex items-center justify-center"
-            >
-              {loading ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Generating...
-                </>
-              ) : (
-                'Generate Invoice'
               )}
-            </button>
-          </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="month" className="field-label">{t('Bulan')}</label>
+                <select
+                  id="month"
+                  value={month}
+                  onChange={(e) => {
+                    setPeriod(`${year}-${e.target.value}`);
+                    setInvoiceData(null);
+                  }}
+                  className="input-field"
+                >
+                  {MONTH_NAMES.map((name, index) => (
+                    <option key={name} value={String(index + 1).padStart(2, '0')}>{t(name)}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="year" className="field-label">{t('Tahun')}</label>
+                <select
+                  id="year"
+                  value={year}
+                  onChange={(e) => {
+                    setPeriod(`${e.target.value}-${month}`);
+                    setInvoiceData(null);
+                  }}
+                  className="input-field"
+                >
+                  {reportYears().map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          <button type="button" onClick={generateInvoice} disabled={loading} className="btn-primary">
+            {loading && <span className="spinner" />}
+            {loading ? t('Membuat...') : isCustomer ? t('Buat Invoice') : t('Buat Laporan')}
+          </button>
         </div>
 
-        {/* Invoice Preview */}
         {invoiceData && (
-          <div className="card">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
-                {invoiceType === 'customer' ? 'Customer Invoice' : 'Financial Report'} Preview
-              </h3>
-              <button
-                onClick={printInvoice}
-                className="btn-secondary flex items-center"
-              >
-                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                </svg>
-                Print PDF
-              </button>
+          <section>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="section-title">{isCustomer ? t('Pratinjau Invoice') : t('Pratinjau Laporan')}</h2>
+              <button type="button" onClick={printInvoice} className="btn-secondary">{t('Cetak PDF')}</button>
             </div>
 
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <div className="text-sm font-medium text-gray-600">
-                    Total {invoiceType === 'customer' ? 'Amount' : 'Pendapatan'} (SGD)
-                  </div>
-                  <div className="text-2xl font-bold text-gray-900">
-                    {formatSgd(invoiceType === 'customer' ? invoiceData.totalAmount : invoiceData.totalRevenue)}
-                  </div>
-                </div>
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <div className="text-sm font-medium text-gray-600">
-                    Total {invoiceType === 'customer' ? 'Items' : 'Transactions'}
-                  </div>
-                  <div className="text-2xl font-bold text-gray-900">
-                    {invoiceType === 'customer' ? invoiceData.transactions.length : invoiceData.totalTransactions || 0}
-                  </div>
-                </div>
-                {invoiceType === 'financial' && (
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <div className="text-sm font-medium text-gray-600">
-                      Total Quantity
-                    </div>
-                    <div className="text-2xl font-bold text-gray-900">
-                      {invoiceData.transactions?.reduce((sum: number, tx: any) => sum + (tx.qty || 0), 0) || 0}
-                    </div>
-                  </div>
-                )}
-              </div>
+            <Stats
+              items={[
+                { label: t('Total (SGD)'), value: formatSgd(isCustomer ? invoiceData.totalAmount : invoiceData.totalRevenue) },
+                { label: t('Total Transaksi'), value: isCustomer ? invoiceData.transactions.length : invoiceData.totalTransactions || 0 },
+                ...(isCustomer
+                  ? []
+                  : [{ label: t('Total Unit'), value: invoiceData.transactions?.reduce((sum: number, tx: any) => sum + (tx.qty || 0), 0) || 0 }]),
+              ]}
+            />
 
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+            <div className="card">
+              {invoiceData.transactions.length === 0 ? (
+                <Empty title={t('Tidak ada penjualan pada pilihan ini')} />
+              ) : (
+                <table className="data-table">
+                  <thead>
                     <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Date
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Product
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Qty
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Unit Price (SGD)
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Total (SGD)
-                      </th>
-                      {invoiceType === 'customer' && (
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Payment
-                        </th>
-                      )}
+                      <th>{t('Produk|satu')}</th>
+                      <th className="hidden sm:table-cell">{t('Tanggal')}</th>
+                      <th className="num">{t('Jumlah')}</th>
+                      <th className="num hidden sm:table-cell">{t('Harga (SGD)')}</th>
+                      <th className="num">{t('Total (SGD)')}</th>
+                      {isCustomer && <th className="hidden sm:table-cell">{t('Pembayaran')}</th>}
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                  <tbody>
                     {invoiceData.transactions.map((tx, index) => (
-                      <tr key={index} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {formatDate(tx.tanggal)}
+                      <tr key={index}>
+                        <td>
+                          <div className="font-medium">{tx.product_name || tx.sku}</div>
+                          <div className="hidden text-gray-500 sm:block">{tx.sku}</div>
+                          <div className="text-gray-500 sm:hidden">{formatDate(tx.tanggal)}</div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div>
-                            <div className="text-sm font-medium text-gray-900">{tx.product_name || tx.sku}</div>
-                            <div className="text-sm text-gray-500">{tx.sku}</div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-center">
-                          {tx.qty}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
-                          {formatSgd(tx.harga_jual_sgd)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
-                          {formatSgd(tx.pendapatan_sgd)}
-                        </td>
-                        {invoiceType === 'customer' && (
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {tx.metode_bayar || '-'}
-                          </td>
-                        )}
+                        <td className="hidden whitespace-nowrap text-gray-600 sm:table-cell">{formatDate(tx.tanggal)}</td>
+                        <td className="num">{tx.qty}</td>
+                        <td className="num hidden sm:table-cell">{formatSgd(tx.harga_jual_sgd)}</td>
+                        <td className="num font-medium">{formatSgd(tx.pendapatan_sgd)}</td>
+                        {isCustomer && <td className="hidden text-gray-600 sm:table-cell">{tm(tx.metode_bayar || '-')}</td>}
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
+              )}
             </div>
-          </div>
+          </section>
         )}
       </main>
 
@@ -437,6 +332,6 @@ export default function InvoicePage() {
         message={alert.message}
         type={alert.type}
       />
-    </div>
+    </>
   );
 }

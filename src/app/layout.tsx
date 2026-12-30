@@ -1,28 +1,33 @@
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import { cookies } from 'next/headers'
+import { LanguageProvider } from '@/components/Language'
+import { LANG_COOKIE, toLang } from '@/lib/i18n'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'] })
-
 export const metadata: Metadata = {
-  title: 'Peti Cash - Retail Sales Management',
+  title: 'Peti Cash',
   description: 'Simple bookkeeping for retail business with IDR cost and SGD sales tracking',
   icons: {
     icon: '/favicon.svg',
   },
 }
 
-export default function RootLayout({
+export const viewport: Viewport = {
+  themeColor: '#f5f5f7',
+  viewportFit: 'cover',
+}
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const lang = toLang((await cookies()).get(LANG_COOKIE)?.value)
+
   return (
-    <html lang="en">
-      <body className={inter.className}>
-        <div className="min-h-screen bg-gray-50">
-          {children}
-        </div>
+    <html lang={lang}>
+      <body>
+        <LanguageProvider initial={lang}>{children}</LanguageProvider>
       </body>
     </html>
   )

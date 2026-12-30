@@ -4,9 +4,13 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Navigation from '@/components/Navigation';
 import { Product } from '@/types';
-import { AddIcon, EditIcon } from '@/components/Icons';
+import { AddIcon } from '@/components/Icons';
+import { Empty, Loading, PageHeader } from '@/components/ui';
+import { useLanguage } from '@/components/Language';
+import { formatIdr, formatSgd } from '@/lib/format';
 
 export default function ProductsPage() {
+  const { t } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -46,136 +50,88 @@ export default function ProductsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <>
       <Navigation />
-      
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Produk</h1>
-            <p className="text-gray-600">Kelola katalog produk Anda</p>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-3 mt-4 sm:mt-0">
-            <Link href="/products/new" className="btn-primary flex items-center justify-center space-x-2">
-              <AddIcon className="w-4 h-4" />
-              <span>Tambah Produk</span>
-            </Link>
-          </div>
+
+      <main className="page">
+        <PageHeader title={t('Produk')} subtitle={t('Kelola katalog produk Anda')}>
+          <Link href="/products/new" className="btn-primary">
+            <AddIcon className="h-4 w-4" />
+            {t('Tambah Produk')}
+          </Link>
+        </PageHeader>
+
+        <div className="mb-4">
+          <label htmlFor="search" className="sr-only">{t('Cari produk')}</label>
+          <input
+            type="search"
+            id="search"
+            placeholder={t('Cari SKU, nama, atau kategori')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="input-field"
+          />
         </div>
 
-        {/* Search */}
-        <div className="card mb-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <input
-                type="text"
-                placeholder="Cari berdasarkan SKU, nama, atau kategori..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="input-field"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Products List */}
         <div className="card">
           {loading ? (
-            <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading products...</p>
-            </div>
+            <Loading label={t('Memuat produk...')} />
           ) : filteredProducts.length === 0 ? (
-            <div className="text-center py-8">
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                {searchQuery ? 'No products found' : 'No products yet'}
-              </h3>
-              <p className="text-gray-600 mb-4">
-                {searchQuery 
-                  ? 'Try adjusting your search terms'
-                  : 'Get started by adding your first product'
-                }
-              </p>
-              {!searchQuery && (
-                <Link href="/products/new" className="btn-primary">
-                  Add Product
-                </Link>
-              )}
-            </div>
+            searchQuery ? (
+              <Empty title={t('Produk tidak ditemukan')}>{t('Coba kata pencarian lain.')}</Empty>
+            ) : (
+              <Empty title={t('Belum ada produk')}>{t('Tambahkan produk pertama Anda untuk mulai mencatat penjualan.')}</Empty>
+            )
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Product
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Category
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Default Cost (IDR)
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Default Price (SGD)
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
-                    </th>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{t('Produk|satu')}</th>
+                  <th className="hidden sm:table-cell">{t('Kategori')}</th>
+                  <th className="num hidden sm:table-cell">{t('Modal (IDR)')}</th>
+                  <th className="num">{t('Harga Jual (SGD)')}</th>
+                  <th><span className="sr-only">{t('Aksi')}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredProducts.map((product) => (
+                  <tr key={product.sku}>
+                    <td>
+                      <div className="font-medium">{product.nama}</div>
+                      <div className="text-gray-500">{product.sku}</div>
+                      <div className="text-gray-500 sm:hidden">
+                        {product.default_modal_satuan_idr ? t('Modal {amount}', { amount: formatIdr(product.default_modal_satuan_idr) }) : ''}
+                      </div>
+                    </td>
+                    <td className="hidden text-gray-600 sm:table-cell">{product.kategori || '-'}</td>
+                    <td className="num hidden sm:table-cell">
+                      {product.default_modal_satuan_idr ? formatIdr(product.default_modal_satuan_idr) : '-'}
+                    </td>
+                    <td className="num">
+                      {product.default_harga_jual_sgd ? formatSgd(product.default_harga_jual_sgd) : '-'}
+                    </td>
+                    <td className="num">
+                      <Link
+                        href={`/products/${product.sku}/edit`}
+                        aria-label={`Edit ${product.nama}`}
+                        className="link inline-flex min-h-[2.75rem] items-center px-2"
+                      >
+                        Edit
+                      </Link>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredProducts.map((product) => (
-                    <tr key={product.sku} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
-                          <div className="text-sm font-medium text-gray-900">{product.nama}</div>
-                          <div className="text-sm text-gray-500">{product.sku}</div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                          {product.kategori || 'No category'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {product.default_modal_satuan_idr 
-                          ? `Rp ${Number(product.default_modal_satuan_idr).toLocaleString('id-ID')}`
-                          : '-'
-                        }
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {product.default_harga_jual_sgd 
-                          ? `$${Number(product.default_harga_jual_sgd).toFixed(2)}`
-                          : '-'
-                        }
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <Link 
-                          href={`/products/${product.sku}/edit`}
-                          className="text-blue-600 hover:text-blue-900 flex items-center justify-end space-x-1"
-                        >
-                          <EditIcon className="w-4 h-4" />
-                          <span>Edit</span>
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
 
-        {/* Summary */}
-        {!loading && (
-          <div className="mt-6 text-center text-sm text-gray-600">
-            Showing {filteredProducts.length} of {products.length} products
-            {searchQuery && ` for "${searchQuery}"`}
-          </div>
+        {!loading && products.length > 0 && (
+          <p role="status" className="mt-4 text-center text-sm text-gray-500">
+            {t('{shown} dari {total} produk', { shown: filteredProducts.length, total: products.length })}
+          </p>
         )}
       </main>
-    </div>
+    </>
   );
 }
