@@ -171,8 +171,8 @@ Every endpoint needs a valid session cookie, except login, logout and verify. Wi
 | `/api/auth/login`, `/api/auth/logout` | POST | Start or end a session |
 | `/api/auth/verify` | GET | Check the current session |
 | `/api/auth/reset-password` | POST | Create the hash for a new password |
-| `/api/products` | GET, POST | List or search (`q`, `barcode`), create or update |
-| `/api/products/[sku]` | DELETE | Delete a product that has no transactions |
+| `/api/products` | GET, POST | List or search (`q`, `barcode`), create |
+| `/api/products/[sku]` | PUT, DELETE | Update a product, or delete one that has no transactions |
 | `/api/products/bulk-import` | POST | Import products from CSV |
 | `/api/categories` | GET | List product categories |
 | `/api/inventory` | GET, POST | List stock (`location`), set a stock count |

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { database } from '@/lib/database-factory';
-import { Product } from '@/types';
+import type { Product } from '@/types';
 import { requireAuth } from '@/lib/auth';
 
 // Responses depend on the session, so never prerender them
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/products - Create/update product
+// POST /api/products - Create a product; an existing SKU is an error
 export async function POST(request: NextRequest) {
   const unauthorized = requireAuth(request);
   if (unauthorized) return unauthorized;
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   try {
     const product: Product = await request.json();
     
-    const result = await database.upsertProduct(product);
+    const result = await database.addProduct(product);
     
     if (result.success) {
       return NextResponse.json(result);
