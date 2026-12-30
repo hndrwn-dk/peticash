@@ -38,7 +38,7 @@ export default function NewTransactionPage() {
     apply_gst: false,
     gst_rate: '0.09',
     pelanggan: '',
-    metode_bayar: t('Tunai'),
+    metode_bayar: 'Tunai',
     catatan: ''
   });
 

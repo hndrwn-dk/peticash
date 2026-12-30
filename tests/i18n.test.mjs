@@ -68,6 +68,13 @@ test('the printed invoice follows the language', () => {
   assert.ok(en.includes('Customer Invoice') && en.includes('1 Aug 2026') && en.includes('<td>Cash</td>'));
 });
 
+test('a new sale stores the same payment method in both languages', () => {
+  const page = readFileSync(new URL('../src/app/transactions/new/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /metode_bayar: 'Tunai'/);
+  for (const value of ['Tunai', 'Kartu', 'Transfer', 'E-Wallet']) assert.ok(page.includes(`<option value="${value}">`), value);
+  assert.doesNotMatch(page, /metode_bayar: tm?\(/);
+});
+
 test('pages take their text from the dictionary', () => {
   const root = new URL('../src/', import.meta.url);
   const pages = readdirSync(root, { recursive: true }).map(String).filter((file) => file.endsWith('.tsx'));

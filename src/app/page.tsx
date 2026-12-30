@@ -40,8 +40,12 @@ function paymentShares(counts: Record<string, number>): Record<string, number> {
   return Object.fromEntries(Object.entries(counts).map(([method, count]) => [method, Math.round((count / total) * 100)]));
 }
 
+// Entries that end up with the same label are added together
 const translateKeys = (data: Record<string, number>, tm: (key: string) => string) =>
-  Object.fromEntries(Object.entries(data).map(([key, value]) => [tm(key), value]));
+  Object.entries(data).reduce<Record<string, number>>((result, [key, value]) => {
+    result[tm(key)] = (result[tm(key)] ?? 0) + value;
+    return result;
+  }, {});
 
 export default function HomePage() {
   const { t, tm, units, formatDate, formatMonthLabel } = useLanguage();

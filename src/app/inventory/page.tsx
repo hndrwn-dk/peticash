@@ -495,7 +495,7 @@ export default function InventoryPage() {
               type="submit"
               className="btn-primary"
             >
-              {editingItem ? 'Update Stok' : t('Simpan Stok')}
+              {editingItem ? t('Simpan Perubahan') : t('Simpan Stok')}
             </button>
           </div>
         </form>
