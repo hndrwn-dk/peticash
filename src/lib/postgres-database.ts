@@ -194,13 +194,13 @@ export class PostgresDatabaseService {
 
   async updateProduct(sku: string, product: Partial<Product>): Promise<ApiResponse> {
     try {
-      if (!sku) {
-        return { success: false, error: 'SKU wajib diisi' };
+      if (!sku || !product.nama) {
+        return { success: false, error: 'SKU dan nama wajib diisi' };
       }
 
       const result = await sql`
         UPDATE products 
-        SET nama = ${product.nama || ''}, 
+        SET nama = ${product.nama}, 
             default_modal_satuan_idr = ${product.default_modal_satuan_idr || null},
             default_harga_jual_sgd = ${product.default_harga_jual_sgd || null},
             kategori = ${product.kategori || ''},

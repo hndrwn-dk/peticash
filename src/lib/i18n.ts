@@ -333,6 +333,7 @@ const serverId: Record<string, string> = {
   'Failed to save product': 'Gagal menyimpan produk.',
   'Failed to save transaction': 'Transaksi gagal disimpan.',
   'Failed to update inventory': 'Gagal menyimpan stok.',
+  'Failed to update product': 'Gagal menyimpan produk.',
   'Failed to update transaction': 'Transaksi gagal disimpan.',
   'Internal server error': 'Terjadi kesalahan pada server.',
   'Invalid inventory ID': 'ID stok tidak valid',
