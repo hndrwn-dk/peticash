@@ -22,7 +22,7 @@ const { NextRequest } = await import('next/server.js');
 const { POST } = await import('../src/app/api/auth/reset-password/route.ts');
 const { requestPasswordHash } = await import('../src/lib/change-password.ts');
 
-const SECRET = 'test-only-jwt-secret';
+const SECRET = 'test-only-jwt-secret-0123456789abcdef';
 const OLD = 'old-test-password';
 const NEW = 'new-test-password';
 process.env.JWT_SECRET = SECRET;

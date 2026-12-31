@@ -16,7 +16,7 @@ const { POST } = await import('../src/app/api/auth/login/route.ts');
 
 const PASSWORD = 'test-password';
 const LOCKOUT = 15 * 60 * 1000;
-process.env.JWT_SECRET = 'test-only-jwt-secret';
+process.env.JWT_SECRET = 'test-only-jwt-secret-0123456789abcdef';
 process.env.AUTH_USERNAME = 'tester';
 process.env.AUTH_PASSWORD_HASH = bcrypt.hashSync(PASSWORD, 4);
 
@@ -80,4 +80,15 @@ test('a locked client does not lock out another client', async () => {
 test('a request without a username or password is not counted as an attempt', async () => {
   for (let i = 0; i < 6; i++) assert.equal(await login('192.0.2.8', { password: '' }), 400);
   assert.equal(await login('192.0.2.8'), 200);
+});
+
+test('login is refused when the session secret is missing or too short', async (t) => {
+  const secret = process.env.JWT_SECRET;
+  t.after(() => { process.env.JWT_SECRET = secret; });
+  for (const weak of ['', 'x'.repeat(31), ' '.repeat(40)]) {
+    process.env.JWT_SECRET = weak;
+    assert.equal(await login('192.0.2.90'), 500);
+  }
+  process.env.JWT_SECRET = 'x'.repeat(32);
+  assert.equal(await login('192.0.2.90'), 200);
 });

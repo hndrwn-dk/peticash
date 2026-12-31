@@ -143,7 +143,7 @@ The app creates its tables on first use. If there are no products yet, it also a
 | `POSTGRES_URL` | Yes | Pooled connection string. The host name must contain `-pooler.` |
 | `AUTH_USERNAME` | Yes | Login name |
 | `AUTH_PASSWORD_HASH` | Yes | bcrypt hash of the password |
-| `JWT_SECRET` | Yes | Signs the login session. Use a long random value |
+| `JWT_SECRET` | Yes | Signs the login session. Use a random value of at least 32 characters; login is refused with a shorter one |
 
 See [AUTH_SETUP.md](AUTH_SETUP.md) for more about login.
 

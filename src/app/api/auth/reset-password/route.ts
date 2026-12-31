@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 export const runtime = 'nodejs';
 import jwt from 'jsonwebtoken';
 import { requireAuth } from '@/lib/auth';
+import { getSessionSecret } from '../../../../lib/session-secret.ts';
 
 // Same limits as login. There is one account, so one counter is enough. Like the login counter,
 // it lives in memory, so each server instance counts on its own.
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
     // Get current credentials from environment variables (mandatory for security)
     const expectedUsername = process.env.AUTH_USERNAME;
     const currentPasswordHash = process.env.AUTH_PASSWORD_HASH;
-    const jwtSecret = process.env.JWT_SECRET;
+    const jwtSecret = getSessionSecret();
 
     // Validate that all required environment variables are set
     if (!expectedUsername || !currentPasswordHash || !jwtSecret) {

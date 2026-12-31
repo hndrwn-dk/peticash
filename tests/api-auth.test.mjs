@@ -12,7 +12,7 @@ import jwt from 'jsonwebtoken';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = path.join(ROOT, 'src', 'app', 'api');
 const NEXT_BIN = path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
-const SECRET = 'test-only-jwt-secret';
+const SECRET = 'test-only-jwt-secret-0123456789abcdef';
 const PUBLIC_ROUTES = ['/api/auth/login', '/api/auth/logout', '/api/auth/verify'];
 
 const DUMMY_DB = 'postgresql://test:test@127.0.0.1:1/test';
