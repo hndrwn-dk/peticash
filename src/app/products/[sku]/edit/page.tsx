@@ -91,6 +91,7 @@ export default function EditProductPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!product) return;
     
     if (!formData.sku || !formData.nama) {
       setAlert({
@@ -106,7 +107,6 @@ export default function EditProductPage() {
 
     try {
       const productData = {
-        sku: formData.sku.toUpperCase(),
         nama: formData.nama,
         kategori: formData.kategori,
         barcode: formData.barcode,
@@ -114,8 +114,8 @@ export default function EditProductPage() {
         default_harga_jual_sgd: formData.default_harga_jual_sgd ? parseFloat(formData.default_harga_jual_sgd) : null
       };
 
-      const response = await fetch('/api/products', {
-        method: 'POST',
+      const response = await fetch(`/api/products/${encodeURIComponent(product.sku)}`, {
+        method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
