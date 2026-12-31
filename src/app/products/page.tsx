@@ -8,6 +8,7 @@ import { AddIcon } from '@/components/Icons';
 import { Empty, Loading, PageHeader } from '@/components/ui';
 import { useLanguage } from '@/components/Language';
 import { formatIdr, formatSgd } from '@/lib/format';
+import { productEditPath } from '@/lib/product-paths';
 
 export default function ProductsPage() {
   const { t } = useLanguage();
@@ -112,7 +113,7 @@ export default function ProductsPage() {
                     </td>
                     <td className="num">
                       <Link
-                        href={`/products/${product.sku}/edit`}
+                        href={productEditPath(product.sku)}
                         aria-label={`Edit ${product.nama}`}
                         className="link inline-flex min-h-[2.75rem] items-center px-2"
                       >

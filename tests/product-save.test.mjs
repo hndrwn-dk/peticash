@@ -117,6 +117,6 @@ test('the forms use the matching route and show the error from the server', () =
   const create = read('new/page.tsx');
   const edit = read('[sku]/edit/page.tsx');
   assert.match(create, /fetch\('\/api\/products', \{\s*method: 'POST'/);
-  assert.match(edit, /fetch\(`\/api\/products\/\$\{encodeURIComponent\(product\.sku\)\}`, \{\s*method: 'PUT'/);
+  assert.match(edit, /fetch\(productApiPath\(product\.sku\), \{\s*method: 'PUT'/);
   for (const page of [create, edit]) assert.match(page, /result\.error/);
 });

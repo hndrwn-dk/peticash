@@ -9,6 +9,7 @@ import { AddIcon, DeleteIcon, EditIcon } from '@/components/Icons';
 import { Empty, Loading, PageHeader, Stats } from '@/components/ui';
 import { useLanguage } from '@/components/Language';
 import { formatIdr } from '@/lib/format';
+import { productEditPath } from '@/lib/product-paths';
 
 interface InventoryItem {
   id: number;
@@ -440,7 +441,7 @@ export default function InventoryPage() {
               />
               <p className="field-help">
                 {selectedProduct ? (
-                  <a href={`/products/${selectedProduct.sku}/edit`} target="_blank" className="text-blue-700 hover:underline">
+                  <a href={productEditPath(selectedProduct.sku)} target="_blank" className="text-blue-700 hover:underline">
                     {t('Ubah modal di halaman produk')}
                   </a>
                 ) : (
