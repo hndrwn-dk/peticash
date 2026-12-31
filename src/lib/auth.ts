@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
+import { getSessionSecret } from './session-secret.ts';
 
 export interface AuthUser {
   username: string;
@@ -17,7 +18,7 @@ export function verifyToken(request: NextRequest): AuthUser | null {
       return null;
     }
 
-    const jwtSecret = process.env.JWT_SECRET;
+    const jwtSecret = getSessionSecret();
     if (!jwtSecret) {
       return null;
     }

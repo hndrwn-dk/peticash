@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { getSessionSecret } from '../../../../lib/session-secret.ts';
 
 // Force Node.js runtime for this API route
 export const runtime = 'nodejs';
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
     // Get credentials from environment variables (mandatory for security)
     const expectedUsername = process.env.AUTH_USERNAME;
     const expectedPasswordHash = process.env.AUTH_PASSWORD_HASH;
-    const jwtSecret = process.env.JWT_SECRET;
+    const jwtSecret = getSessionSecret();
 
     // Validate that all required environment variables are set
     if (!expectedUsername || !expectedPasswordHash || !jwtSecret) {

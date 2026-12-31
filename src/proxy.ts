@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
+import { getSessionSecret } from './lib/session-secret.ts';
 
 // Define public routes that don't require authentication
 const publicRoutes = ['/login', '/api/auth/login', '/api/auth/logout', '/api/auth/verify'];
@@ -9,7 +10,7 @@ const publicRoutes = ['/login', '/api/auth/login', '/api/auth/logout', '/api/aut
 // Route handlers check the session again with requireAuth() from lib/auth.
 async function hasValidSession(request: NextRequest): Promise<boolean> {
   const token = request.cookies.get('auth-token')?.value;
-  const jwtSecret = process.env.JWT_SECRET;
+  const jwtSecret = getSessionSecret();
 
   if (!token || !jwtSecret) {
     return false;

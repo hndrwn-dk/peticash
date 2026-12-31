@@ -42,7 +42,7 @@ registerHooks({
   },
 });
 process.env.POSTGRES_URL = 'postgres://test.invalid/test';
-process.env.JWT_SECRET = 'test-only-jwt-secret';
+process.env.JWT_SECRET = 'test-only-jwt-secret-0123456789abcdef';
 
 const { NextRequest } = await import('next/server.js');
 const { POST } = await import('../src/app/api/products/route.ts');
