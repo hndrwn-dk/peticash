@@ -9,12 +9,13 @@ import { useLanguage } from '@/components/Language';
 import { Empty, Loading, PageHeader } from '@/components/ui';
 import { ArrowLeftIcon } from '@/components/Icons';
 import { ProductFormData, Product } from '@/types';
+import { productApiPath, skuFromParam } from '@/lib/product-paths';
 
 export default function EditProductPage() {
   const { t, tm } = useLanguage();
   const router = useRouter();
   const params = useParams();
-  const sku = params.sku as string;
+  const sku = skuFromParam(params.sku as string);
   
   const [loading, setLoading] = useState(false);
   const [loadingProduct, setLoadingProduct] = useState(true);
@@ -114,7 +115,7 @@ export default function EditProductPage() {
         default_harga_jual_sgd: formData.default_harga_jual_sgd ? parseFloat(formData.default_harga_jual_sgd) : null
       };
 
-      const response = await fetch(`/api/products/${encodeURIComponent(product.sku)}`, {
+      const response = await fetch(productApiPath(product.sku), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -160,7 +161,7 @@ export default function EditProductPage() {
 
     try {
       setLoading(true);
-      const response = await fetch(`/api/products/${product.sku}`, {
+      const response = await fetch(productApiPath(product.sku), {
         method: 'DELETE',
       });
 
