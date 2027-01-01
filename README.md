@@ -6,7 +6,7 @@ If you bring goods from Indonesia and sell them in Singapore, your costs are in 
 
 ![Peticash dashboard with product, sales, revenue and cost totals, a revenue chart and a stock chart](docs/screenshots/dashboard.png)
 
-[Live app](https://peticash.vercel.app) (login required) · [Take the tour](#take-the-tour) · [Run your own](#run-your-own)
+[Live app](https://peticash.tursinalabs.com) (login required) · [Take the tour](#take-the-tour) · [Run your own](#run-your-own)
 
 ## Why Peticash
 
