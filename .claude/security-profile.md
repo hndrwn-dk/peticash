@@ -11,7 +11,8 @@
   - Session checks in `src/proxy.ts` and `requireAuth()` in every route handler
   - Login and password reset endpoints
   - CSV bulk import and the seed, debug and schema endpoints
-- **Sensitive data handled:** customer names, sales and revenue records, password hash, JWT signing secret, database credentials
+  - GitHub Actions workflow that deletes preview databases when a pull request closes
+- **Sensitive data handled:** customer names, sales and revenue records, password hash, JWT signing secret, database credentials, Neon API key (GitHub Actions secret)
 - **Private dependencies not in this repo:** none
 - **Exclude paths:** .next/, node_modules/
 - **Test command:** `npm test` (builds and starts the app with a dummy database address)

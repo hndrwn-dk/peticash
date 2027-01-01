@@ -1,0 +1,42 @@
+# Each preview deployment gets its own copy of the database, named preview/<git branch>.
+# This deletes that copy when the pull request is merged or closed.
+# Needs the secret NEON_API_KEY and the repository variable NEON_PROJECT_ID.
+name: Preview database cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  delete-preview-database:
+    # Pull requests from forks have no access to the secret
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete the preview database
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH_NAME: preview/${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          : "${NEON_API_KEY:?Add the NEON_API_KEY secret}"
+          : "${NEON_PROJECT_ID:?Add the NEON_PROJECT_ID variable}"
+          url="https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches"
+          neon() {
+            curl --silent --show-error --fail --max-time 30 --header "Authorization: Bearer $NEON_API_KEY" "$@"
+          }
+
+          found=$(neon --get --data-urlencode "search=$BRANCH_NAME" --data-urlencode "limit=100" "$url")
+          id=$(jq -r --arg name "$BRANCH_NAME" \
+            '.branches[] | select(.name == $name and (.default or .primary or .protected | not)) | .id' <<< "$found")
+
+          if [ -z "$id" ]; then
+            echo "No preview database to delete for this branch."
+            exit 0
+          fi
+          neon --request DELETE --output /dev/null "$url/$id"
+          echo "Preview database deleted."
